@@ -1,0 +1,13 @@
+{
+    "key": "D major",
+    "chromatic": false,
+    "timeSignature": "4/4",
+    "measures": [
+        [
+            { "p": "D5", "d": "quarter" },
+            { "p": "rest", "d": "quarter" },
+            { "p": "C#5", "d": "quarter" },
+            { "p": "D5", "d": "quarter" }
+        ]
+    ]
+}

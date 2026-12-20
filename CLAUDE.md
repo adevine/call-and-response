@@ -33,9 +33,13 @@ Track current updates and next steps here in this section.
 - index.html page built (styled like Violin Tuner): settings for instrument, key, accidentals, time signature, length and tempo; New snippet and Play again buttons; notation shown under them
 - scripts/transpose-music.js transposes snippets to any of 24 keys within first position (all 24 snippets fit every key)
 
+### Done (2026-12-20)
+
+- tools/generate-snippets.py snippet generator, and 100 generated snippets (000025 - 000124): D major, not chromatic, 4/4, 1 measure
+
 ### Next steps
 
-- generate more snippets (target 1000 - 2000)
+- generate more snippets (target 1000 - 2000): add the other settings (minor, chromatic, 3/4, 6/8, 2 measures) to the generator, reviewing a sample of 20 before each full batch
 - viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
 
 ### Decisions
@@ -73,3 +77,7 @@ Track current updates and next steps here in this section.
 - playMusic must be called synchronously inside the click (it resumes the AudioContext there, which Safari requires), so the page picks and downloads the next snippet ahead of time (prepareNextSnippet()) whenever the settings change and after each New snippet.
 - Page settings are not saved (2026-12-19): the page starts at DEFAULTS on every load. If saving is added back, prefix localStorage names (e.g. "callAndResponse.key"), because the sister projects share the www.alexdevine.com origin and Violin Tuner already uses "instrument" and "key".
 - The page script is an inline ES module in index.html, so controls use addEventListener rather than onclick attributes.
+- Snippets are made by tools/generate-snippets.py (plain Python, run by hand), its docstring describes the rules. Rhythms come from beat-aligned cells with weights; melodies from weighted figures (scale runs, arpeggios, neighbors, leaps with a step back, repeated notes, turns, skips) moving in scale steps; a varied set is then picked from a large pool. Each new combination gets a 20-snippet sample, reviewed with scratch/review-snippets.html (git-ignored), before the full batch.
+- Generator rules agreed so far: freer melodies (any ending note, leaps on any scale note) but no tritone or 7th leaps; a leap of a 5th or more steps back; at most 3 of the same note in a row; no back and forth wobbles longer than 4 notes; rests in about 1 in 5 snippets, never first or last; about 1 in 6 rhythms fill the whole measure; span at most 17 semitones (fits every key after transposing); no two snippets share both rhythm and melodic shape.
+- The bias toward stepwise motion (about 60% steps, 20% thirds, 13% larger leaps, 7% repeated notes over 100 snippets) is intended: realistic and good for beginners. Judge the mix over 100 or more snippets, not a 20-snippet sample, which leans toward the most common figures.
+- The variety picker measures rhythms (and rests) against their intended weights, not their share of the pool: rhythms with few notes have few distinct melodies, so they are rare in the pool and were being left out (the first 100 had no dotted halves).
