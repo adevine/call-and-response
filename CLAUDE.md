@@ -29,6 +29,7 @@ Track current updates and next steps here in this section.
 
 ### Next steps
 
+- download a pinned VexFlow release into lib/
 - build the page: load index.json, pick a snippet, play it and render notation
 - generate more snippets (target 1000 - 2000)
 
@@ -44,3 +45,7 @@ Track current updates and next steps here in this section.
 - Minor snippets use natural minor. A C# that leads straight into a D counts as part of the key (not chromatic). Any other accidental makes the snippet chromatic.
 - Rests are allowed.
 - Tempo is not stored in snippets. The user will choose the tempo, default 72 bpm.
+- Notation rendering: VexFlow (MIT), drawing SVG. Use a pinned release downloaded into the repo (e.g. lib/vexflow.js) and loaded with a plain script tag, not a CDN, so the site has no external runtime dependency. The SVG scales to its container and is styled with the site's CSS.
+- Our own code decides which accidentals to display (VexFlow draws only what it is told): skip accidentals covered by the key signature, show one when a note differs from the key signature or from an earlier note on the same staff position in that measure, and reset at each barline.
+- Transposition (later) happens on the snippet JSON before rendering, so the renderer only ever sees the final key and pitches.
+- Audio playback: our own Web Audio code (no audio library), scheduling notes from the snippet durations at the chosen tempo. May be revisited later.
