@@ -1,0 +1,28 @@
+{
+    "snippets": [
+        { "file": "000001.json", "majorKey": true, "chromatic": false, "timeSignature": "4/4", "bars": 1 },
+        { "file": "000002.json", "majorKey": true, "chromatic": false, "timeSignature": "4/4", "bars": 2 },
+        { "file": "000003.json", "majorKey": true, "chromatic": false, "timeSignature": "3/4", "bars": 1 },
+        { "file": "000004.json", "majorKey": true, "chromatic": false, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000005.json", "majorKey": true, "chromatic": false, "timeSignature": "6/8", "bars": 1 },
+        { "file": "000006.json", "majorKey": true, "chromatic": false, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000007.json", "majorKey": true, "chromatic": true, "timeSignature": "4/4", "bars": 1 },
+        { "file": "000008.json", "majorKey": true, "chromatic": true, "timeSignature": "4/4", "bars": 2 },
+        { "file": "000009.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 1 },
+        { "file": "000010.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000011.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 1 },
+        { "file": "000012.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000013.json", "majorKey": false, "chromatic": false, "timeSignature": "4/4", "bars": 1 },
+        { "file": "000014.json", "majorKey": false, "chromatic": false, "timeSignature": "4/4", "bars": 2 },
+        { "file": "000015.json", "majorKey": false, "chromatic": false, "timeSignature": "3/4", "bars": 1 },
+        { "file": "000016.json", "majorKey": false, "chromatic": false, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000017.json", "majorKey": false, "chromatic": false, "timeSignature": "6/8", "bars": 1 },
+        { "file": "000018.json", "majorKey": false, "chromatic": false, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000019.json", "majorKey": false, "chromatic": true, "timeSignature": "4/4", "bars": 1 },
+        { "file": "000020.json", "majorKey": false, "chromatic": true, "timeSignature": "4/4", "bars": 2 },
+        { "file": "000021.json", "majorKey": false, "chromatic": true, "timeSignature": "3/4", "bars": 1 },
+        { "file": "000022.json", "majorKey": false, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000023.json", "majorKey": false, "chromatic": true, "timeSignature": "6/8", "bars": 1 },
+        { "file": "000024.json", "majorKey": false, "chromatic": true, "timeSignature": "6/8", "bars": 2 }
+    ]
+}

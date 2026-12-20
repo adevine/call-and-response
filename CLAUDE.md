@@ -15,6 +15,7 @@ Call and Response is a static website, hosted on Github Pages, which provides a 
 - No build step. Pushing to Github alone is enough to trigger a deploy. Always request confirmation before pushing.
 - No new dependencies, frameworks or services without asking first.
 - No special dashes anywhere (i.e. endash or emdash). Just use hyphens instead.
+- Folder names use dashes (e.g. music-snippets), never underscores.
 - Styling is consistent with the Practice Roulette and Violin Tuner projects.
 
 ## Status
@@ -24,11 +25,22 @@ Track current updates and next steps here in this section.
 ### Done (2026-12-19)
 
 - initial project skeleton created
+- first 24 sample snippets created in music-snippets (one per combination of major/minor, chromatic, time signature and 1 or 2 bars)
 
 ### Next steps
 
-- create some sample music files
+- build the page: load index.json, pick a snippet, play it and render notation
+- generate more snippets (target 1000 - 2000)
 
 ### Decisions
 
-- TBD
+- Snippet format: custom plain JSON (no MusicXML/ABC). All snippets live directly in music-snippets/ as 000001.json, 000002.json, etc.
+- Snippet file fields: "key" ("D major" or "D minor"), "chromatic" (true/false), "timeSignature" (e.g. "4/4"), "measures" (array of measures, each an array of notes).
+- Each note is { "p": pitch, "d": duration }. Pitch uses scientific notation with # and b (e.g. "F#4", "Bb3") or "rest". Duration is one of "eighth", "quarter", "dotted-quarter", "half", "dotted-half".
+- music-snippets/index.json lists every snippet with its filter axes: "file", "majorKey", "chromatic", "timeSignature", "bars".
+- All snippets are written in D major or D minor; transposing to other keys will happen in the app later.
+- Supported time signatures for now: "4/4", "3/4", "6/8".
+- Range is violin first position: G3 to B5.
+- Minor snippets use natural minor. A C# that leads straight into a D counts as part of the key (not chromatic). Any other accidental makes the snippet chromatic.
+- Rests are allowed.
+- Tempo is not stored in snippets. The user will choose the tempo, default 72 bpm.
