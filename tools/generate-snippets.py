@@ -18,35 +18,45 @@ How a snippet is made:
      (see PULL_TOWARD_START). When the rhythm repeats, the second measure sometimes repeats
      the first one's melody too, moved up or down: a sequence (see
      SEQUENCE_CHANCE).
-  3. Checks: every note stays within the violin's first position (G3 to B5),
+  3. Accidentals (with --chromatic): 1 or 2 notes (1 to 3 in 2 measures) of
+     the melody are turned into chromatic notes, each resolving by a half step
+     to the next note (sharps up, flats and naturals down): a passing tone
+     (G G# A, C# C B), a lower neighbor (A G# A), or an approach from another
+     step or a leap (D C B, E G# A). The kinds and notes are weighted (see
+     CHROMATIC_KINDS and CHROMATIC_NOTE_WEIGHTS), favoring G#, C, D# and A#.
+  4. Checks: every note stays within the violin's first position (G3 to B5),
      the whole snippet spans at most 17 semitones (so it can be transposed into
      every key without leaving first position), there are no tritone or seventh
      leaps, a leap of a 5th or more is followed by a step back, no note is
      played more than 3 times in a row, there are no back and forth wobbles
-     longer than 4 notes (e.g. E D E D E), and no measure exactly repeats the
-     one before.
-  4. Variety: a large pool of different candidates is made, then snippets are
+     longer than 4 notes (e.g. E D E D E), no measure exactly repeats the
+     one before, and no leap is augmented or diminished (e.g. F to G#).
+  5. Variety: a large pool of different candidates is made, then snippets are
      picked one at a time, each time choosing the candidate whose motion
      (stepwise, mixed or leapy), rhythm (of each measure), repeated rhythm and
-     sequence (or not), rest (or none), figures, starting note and register
-     have been used least so far, for how common they should be. Motion is
-     measured against the melodies as first made, before any were rejected,
-     as the range rules reject more leapy melodies than stepwise ones. Two snippets never share both
+     sequence (or not), rest (or none), number and kind of accidentals (each
+     accidental measured on its own), figures, starting note and register have
+     been used least so far, for how common they should be. Motion and
+     accidentals are measured against the melodies as first made, before any
+     were rejected, as the rules reject some kinds more than others (e.g.
+     leapy melodies more than stepwise ones). Two snippets never share both
      rhythm and melodic shape (the same moves in scale steps), including the
      snippets already in music-snippets/.
 
-Only the settings needed so far are supported: major, not chromatic, 4/4,
-1 or 2 measures. Other settings can be added to SCALES, the rhythm cells, etc.
+Only the settings needed so far are supported: major, 4/4, 1 or 2
+measures, with or without accidentals. Other settings can be added to SCALES, the rhythm cells, etc.
 
 Requires Python 3; no other packages. Run by hand, never as a build step.
 
 Usage, from the project folder:
     python3 tools/generate-snippets.py --count 100 --bars 2
     python3 tools/generate-snippets.py --count 20 --bars 2 --out scratch/sample-snippets --seed 1
+    python3 tools/generate-snippets.py --count 25 --chromatic
 
 Options:
     --count N    number of snippets to make (required)
     --bars N     number of measures in each snippet, 1 or 2 (default 1)
+    --chromatic  make snippets with accidentals (default: none)
     --out DIR    folder to write to (default music-snippets)
     --seed N     random seed, to make the same snippets again (default: random,
                  and the seed used is printed)
@@ -177,9 +187,29 @@ MIN_DIRECTION_CHANCE = 0.15
 STEPWISE_MOTION_STEPS = 0.75
 MIXED_MOTION_STEPS = 0.5
 
+# Accidentals (see add_chromatic_notes()): how many chromatic notes a snippet
+# has (with their weights), by number of measures, how often each kind is
+# chosen, and the longest a chromatic note may be (in eighth notes)
+CHROMATIC_COUNTS = {1: [(1, 70), (2, 30)], 2: [(1, 45), (2, 35), (3, 20)]}
+CHROMATIC_KINDS = [("passing", 45), ("lower neighbor", 35), ("approach", 20)]
+CHROMATIC_MAX_DURATION = 2
+
+# how often each chromatic note is chosen, by key. G# (leading up to A, the
+# 5th) is the most typical accidental in D major, then C natural (the flattened
+# 7th), D# and A#. F natural and C natural can resolve both up and down, so
+# without weights they would crowd out the rest. A lower neighbor can only use
+# the notes that resolve up (sharps, and F or C natural going to F# or C#).
+CHROMATIC_NOTE_WEIGHTS = {
+    "D major": {"G#": 25, "C": 20, "D#": 15, "A#": 12, "F": 8, "Bb": 8, "Eb": 5, "Ab": 3},
+}
+
 # how much each feature counts when picking for variety (see pick_varied())
 VARIETY_WEIGHTS = {"motion": 3, "rhythm": 3, "rhythm2": 3, "repeated": 1, "sequence": 1,
-                   "rest": 2, "figures": 2, "start": 1, "register": 1}
+                   "rest": 2, "accidentals": 2, "chromatic": 3, "figures": 2, "start": 1, "register": 1}
+
+# features that hold several values (one for each chromatic note), each
+# measured on its own rather than as a combination, as most combinations are rare
+MULTI_VALUE_FEATURES = {"chromatic"}
 
 # ── Pitches ──────────────────────────────────────────────────────────────
 
@@ -187,11 +217,38 @@ SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 ALTERATIONS = {"bb": -2, "b": -1, "": 0, "#": 1, "##": 2}
 
 
+LETTERS = "CDEFGAB"
+ACCIDENTALS = {value: text for text, value in ALTERATIONS.items()}
+
+# the sizes a move between two notes may be, in semitones, for each number of
+# letters it moves (e.g. a 3rd, 2 letters, is 3 or 4 semitones). Tritones and 7ths are
+# left out on purpose, and so are augmented and diminished leaps (e.g. F to
+# G#, 1 letter but 3 semitones), apart from the chromatic half step on the
+# same letter (e.g. F to F#), which resolves a chromatic note.
+ALLOWED_INTERVALS = {0: (0, 1), 1: (1, 2), 2: (3, 4), 3: (5,), 4: (7,), 5: (8, 9), 7: (12,)}
+
+
+def split_pitch(pitch):
+    """A pitch such as "F#4" as (letter, alteration, octave), e.g. ("F", 1, 4)."""
+    match = re.match(r"^([A-G])(##|#|bb|b)?(\d)$", pitch)
+    return match.group(1), ALTERATIONS[match.group(2) or ""], int(match.group(3))
+
+
 def midi_number(pitch):
     """MIDI number of a pitch such as "F#4" (middle C, C4, is 60)."""
-    match = re.match(r"^([A-G])(##|#|bb|b)?(\d)$", pitch)
-    letter, accidental, octave = match.group(1), match.group(2) or "", int(match.group(3))
-    return 12 * (octave + 1) + SEMITONES[letter] + ALTERATIONS[accidental]
+    letter, alteration, octave = split_pitch(pitch)
+    return 12 * (octave + 1) + SEMITONES[letter] + alteration
+
+
+def letter_position(pitch):
+    """A pitch's position counting only letters (C0 is 0, D0 is 1, ... C1 is 7)."""
+    letter, _, octave = split_pitch(pitch)
+    return octave * 7 + LETTERS.index(letter)
+
+
+def key_alterations(key):
+    """The sharp or flat of each letter in a key, e.g. D major has F and C sharp."""
+    return {split_pitch(pitch)[0]: split_pitch(pitch)[1] for pitch in SCALES[key]}
 
 
 # ── Rhythms ──────────────────────────────────────────────────────────────
@@ -281,12 +338,137 @@ def check_melody(scale, start, moves):
     return notes
 
 
+def chromatic_note(target, from_below, key):
+    """The chromatic note a half step below target (from_below) or above it,
+    which resolves to target, or None if that note is in the key. From below
+    it is spelled with a sharp on the letter below (G# to A), or as a natural
+    where that would need E# or B# (F to F#, C to C#). From above it is spelled
+    with a flat or natural on the letter above (Bb to A, F to E)."""
+    letter, alteration, octave = split_pitch(target)
+    step = -1 if from_below else 1
+    position = LETTERS.index(letter) + step
+    other_letter = LETTERS[position % 7]
+    other_octave = octave + position // 7
+    wanted = midi_number(target) + step
+    other_alteration = wanted - midi_number(other_letter + str(other_octave))
+    if from_below and other_alteration > 0 and other_letter in "EB":
+        # E# or B#: use the target's own letter, lowered (F for F#, C for C#)
+        other_letter, other_alteration, other_octave = letter, alteration - 1, octave
+    if other_alteration not in ACCIDENTALS:
+        return None
+    if key_alterations(key)[other_letter] == other_alteration:
+        return None  # in the key, so not chromatic
+    return other_letter + ACCIDENTALS[other_alteration] + str(other_octave)
+
+
+def choose_chromatic_note(rng, key):
+    """The (kind, note name) of a snippet's first chromatic note, e.g.
+    ("passing", "G#"), chosen by CHROMATIC_KINDS and CHROMATIC_NOTE_WEIGHTS
+    before the melody is looked at (rather than from what fits it), so that
+    each is as common as the weights say."""
+    rising = {re.sub(r"\d", "", chromatic_note(pitch, True, key))
+              for pitch in SCALES[key] if chromatic_note(pitch, True, key)}
+    kind = rng.choices([k for k, _ in CHROMATIC_KINDS], [w for _, w in CHROMATIC_KINDS])[0]
+    notes = [(note, weight) for note, weight in CHROMATIC_NOTE_WEIGHTS[key].items()
+             if kind != "lower neighbor" or note in rising]
+    return kind, rng.choices([n for n, _ in notes], [w for _, w in notes])[0]
+
+
+def add_chromatic_notes(rng, key, pitches, events, first, count):
+    """Turns count notes of a melody (pitches, changed in place) into chromatic
+    notes, and returns their (kind, note name) pairs, or None if they don't
+    fit. The first is the given (kind, note name). Any more are chosen from
+    whatever fits the melody, weighted by CHROMATIC_KINDS and
+    CHROMATIC_NOTE_WEIGHTS: requiring a chosen kind and note for every one
+    would almost never fit a short melody.
+
+    A chromatic note is never the first or last note, is at most
+    CHROMATIC_MAX_DURATION long, and is followed straight away (no rest) by the
+    note it resolves to, a half step away. No two chromatic notes are next to
+    each other. Its kind depends on the note before it:
+      passing:        a half step the other side, a whole step from the
+                      resolution (G G# A, C# C B)
+      lower neighbor: the same note as the resolution (A G# A). Upper
+                      neighbors (A Bb A) are not used.
+      approach:       anything else (D C B, D G# A)"""
+    # which event each note is, to find its length and whether a rest follows it
+    note_events = [i for i, (_, is_rest) in enumerate(events) if not is_rest]
+    kind_weights = dict(CHROMATIC_KINDS)
+    note_weights = CHROMATIC_NOTE_WEIGHTS[key]
+    altered = set()
+    placed = []
+    for n in range(count):
+        options = []
+        for i in range(1, len(pitches) - 1):
+            if altered & {i - 1, i, i + 1}:
+                continue
+            if note_events[i + 1] != note_events[i] + 1 or events[note_events[i]][0] > CHROMATIC_MAX_DURATION:
+                continue
+            before, after = midi_number(pitches[i - 1]), midi_number(pitches[i + 1])
+            for from_below in (True, False):
+                chromatic = chromatic_note(pitches[i + 1], from_below, key)
+                if chromatic is None:
+                    continue
+                if before == after:
+                    if not from_below:
+                        continue  # upper neighbor
+                    kind = "lower neighbor"
+                elif abs(before - midi_number(chromatic)) == 1 and abs(before - after) == 2:
+                    kind = "passing"
+                else:
+                    kind = "approach"
+                name = re.sub(r"\d", "", chromatic)
+                if n > 0 or (kind, name) == first:
+                    options.append((i, chromatic, (kind, name)))
+        if not options:
+            return None
+        weights = [kind_weights[pair[0]] * note_weights[pair[1]] for _, _, pair in options]
+        i, chromatic, pair = rng.choices(options, weights)[0]
+        pitches[i] = chromatic
+        altered.add(i)
+        placed.append(pair)
+    return placed
+
+
+def check_pitches(pitches):
+    """Whether the actual notes (with any accidentals) follow the rules: within
+    G3 to B5 and MAX_SPAN_SEMITONES, only ALLOWED_INTERVALS, and a step back
+    the other way after a leap of a 5th or more."""
+    numbers = [midi_number(pitch) for pitch in pitches]
+    if min(numbers) < midi_number("G3") or max(numbers) > midi_number("B5"):
+        return False
+    if max(numbers) - min(numbers) > MAX_SPAN_SEMITONES:
+        return False
+    for i in range(len(pitches) - 1):
+        letters = abs(letter_position(pitches[i + 1]) - letter_position(pitches[i]))
+        semitones = numbers[i + 1] - numbers[i]
+        if abs(semitones) not in ALLOWED_INTERVALS.get(letters, ()):
+            return False
+        if letters >= 4 and i + 2 < len(pitches):
+            following = numbers[i + 2] - numbers[i + 1]
+            following_letters = abs(letter_position(pitches[i + 2]) - letter_position(pitches[i + 1]))
+            if following * semitones >= 0 or following_letters > 1:
+                return False
+    return True
+
+
+def shape_of(events, pitches, key):
+    """A snippet's rhythm and melodic shape: its notes and rests, the moves
+    between its notes counted in letters, and each note's accidental compared
+    with the key. Snippets whose melodies are the same moves from a different
+    starting note share a shape."""
+    alterations = key_alterations(key)
+    moves = tuple(letter_position(b) - letter_position(a) for a, b in zip(pitches, pitches[1:]))
+    accidentals = tuple(split_pitch(p)[1] - alterations[split_pitch(p)[0]] for p in pitches)
+    return (tuple(events), moves, accidentals)
+
+
 # ── Making snippets ──────────────────────────────────────────────────────
 
-def make_candidate(rng, key, rhythms, bars, motion_counts):
+def make_candidate(rng, key, chromatic, rhythms, bars, made_counts):
     """One random snippet that follows the rules, as a dictionary of its notes
-    and features, or None if this attempt broke a rule. Adds the motion of
-    every melody made, rejected or not, to motion_counts."""
+    and features, or None if this attempt broke a rule. Adds the motion and
+    accidentals of every melody made, rejected or not, to made_counts."""
     def random_rhythm():
         return rng.choices([r for r, _ in rhythms], [w for _, w in rhythms])[0]
 
@@ -318,15 +500,30 @@ def make_candidate(rng, key, rhythms, bars, motion_counts):
         moves = first_moves + [shift - sum(first_moves)] + first_moves
     else:
         moves, figures = melody_moves(rng, note_count - 1)
-    motion_counts[motion(moves)] += 1
+    made_counts["motion"][motion(moves)] += 1
     scale = SCALES[key]
     start = rng.choice(START_NOTES)
     notes = check_melody(scale, start, moves)
     if notes is None:
         return None
 
+    pitches = [scale[note] for note in notes]
+    kinds = []
+    if chromatic:
+        counts = CHROMATIC_COUNTS[bars]
+        count = rng.choices([c for c, _ in counts], [w for _, w in counts])[0]
+        first = choose_chromatic_note(rng, key)
+        made_counts["chromatic"][first] += 1
+        kinds = add_chromatic_notes(rng, key, pitches, events, first, count)
+        if kinds is None:
+            return None
+        made_counts["chromatic"].update(kinds[1:])
+    if not check_pitches(pitches):
+        return None
+
     # the notes and rests, split into measures
-    pitches = iter(scale[note] for note in notes)
+    pitch_list = pitches
+    pitches = iter(pitch_list)
     all_notes = [{"p": "rest" if is_rest else next(pitches), "d": DURATION_NAMES[duration]}
                  for duration, is_rest in events]
     measures = []
@@ -339,14 +536,17 @@ def make_candidate(rng, key, rhythms, bars, motion_counts):
 
     average = sum(notes) / len(notes)
     return {
+        "key": key,
         "measures": measures,
-        "shape": (tuple(events), tuple(moves)),
+        "shape": shape_of(events, pitch_list, key),
         "rhythm": bar_rhythms[0],
         "rhythm2": bar_rhythms[1] if bars > 1 else None,
         "repeated": repeated,
         "sequence": sequence,
         "motion": motion(moves),
         "rest": any(is_rest for _, is_rest in events),
+        "accidentals": len(kinds),
+        "chromatic": tuple(sorted(kinds)),
         "figures": frozenset(figures),
         "start": scale[start],
         "register": "low" if average < 6 else "high" if average > 10 else "middle",
@@ -356,20 +556,16 @@ def make_candidate(rng, key, rhythms, bars, motion_counts):
 
 def snippet_shape(snippet):
     """The rhythm and melodic shape of a snippet file, to compare with candidates."""
-    scale_positions = {}
-    for scale in SCALES.values():
-        for i, pitch in enumerate(scale):
-            scale_positions[(snippet["key"], pitch)] = i
-    events, notes = [], []
+    if snippet["key"] not in SCALES:
+        return None  # a key we don't generate, so it can't match
+    events, pitches = [], []
     for measure in snippet["measures"]:
         for note in measure:
             duration = next(d for d, name in DURATION_NAMES.items() if name == note["d"])
             events.append((duration, note["p"] == "rest"))
             if note["p"] != "rest":
-                notes.append(scale_positions.get((snippet["key"], note["p"])))
-    if None in notes:
-        return None  # not a diatonic snippet in a key we know, so it can't match
-    return (tuple(events), tuple(b - a for a, b in zip(notes, notes[1:])))
+                pitches.append(note["p"])
+    return shape_of(events, pitches, snippet["key"])
 
 
 def pick_varied(rng, candidates, count, intended):
@@ -384,25 +580,36 @@ def pick_varied(rng, candidates, count, intended):
     notes can only make a few different melodies, so it is rare in the pool
     however often it should be picked.)"""
     remaining = list(candidates)
+
+    # a candidate's values of a feature: one, or several for MULTI_VALUE_FEATURES
+    def values(candidate, feature):
+        return candidate[feature] if feature in MULTI_VALUE_FEATURES else (candidate[feature],)
+
     shares = {}
     for feature in VARIETY_WEIGHTS:
         if feature in intended:
             shares[feature] = intended[feature]
         else:
-            counts = collections.Counter(c[feature] for c in remaining)
-            shares[feature] = {value: n / len(remaining) for value, n in counts.items()}
+            counts = collections.Counter(v for c in remaining for v in values(c, feature))
+            total = sum(counts.values())
+            shares[feature] = {value: n / total for value, n in counts.items()}
     used = {feature: collections.Counter() for feature in VARIETY_WEIGHTS}
     rng.shuffle(remaining)
     picked = []
     while remaining and len(picked) < count:
         def score(candidate):
-            return sum(weight * (used[feature][candidate[feature]] + 1) / shares[feature][candidate[feature]]
-                       for feature, weight in VARIETY_WEIGHTS.items())
+            total = 0
+            for feature, weight in VARIETY_WEIGHTS.items():
+                feature_values = values(candidate, feature)
+                if feature_values:
+                    total += weight * sum((used[feature][v] + 1) / shares[feature][v]
+                                          for v in feature_values) / len(feature_values)
+            return total
         best = min(remaining, key=score)
         remaining.remove(best)
         picked.append(best)
         for feature in VARIETY_WEIGHTS:
-            used[feature][best[feature]] += 1
+            used[feature].update(values(best, feature))
     return picked
 
 
@@ -467,6 +674,13 @@ def print_summary(picked):
     show("Last notes", collections.Counter([n["p"] for n in c["measures"][-1] if n["p"] != "rest"][-1] for c in picked))
     show("Register", collections.Counter(c["register"] for c in picked))
     show("Motion", collections.Counter(c["motion"] for c in picked))
+    if any(c["chromatic"] for c in picked):
+        show("Accidentals (kinds in each snippet)", collections.Counter(
+            ", ".join(kind for kind, _ in c["chromatic"]) for c in picked))
+        alterations = key_alterations(picked[0]["key"])
+        show("Chromatic notes", collections.Counter(
+            re.sub(r"\d", "", n["p"]) for c in picked for m in c["measures"] for n in m
+            if n["p"] != "rest" and split_pitch(n["p"])[1] != alterations[split_pitch(n["p"])[0]]))
     print("\nWith a rest: %d of %d" % (sum(1 for c in picked if c["rest"]), len(picked)))
     if picked[0]["rhythm2"] is not None:
         print("Second measure repeats the first one's rhythm: %d of %d" % (sum(1 for c in picked if c["repeated"]), len(picked)))
@@ -479,10 +693,11 @@ def main():
     parser.add_argument("--out", default=SNIPPETS_DIR)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--bars", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--chromatic", action="store_true")
     args = parser.parse_args()
 
-    # the only settings supported so far (except bars)
-    key, chromatic, time_signature, bars = "D major", False, "4/4", args.bars
+    # the only key and time signature supported so far
+    key, chromatic, time_signature, bars = "D major", args.chromatic, "4/4", args.bars
 
     seed = args.seed if args.seed is not None else random.randrange(1000000)
     rng = random.Random(seed)
@@ -495,12 +710,12 @@ def main():
 
     # a pool of different candidates, much larger than needed, to pick a varied set from
     rhythms = all_rhythms()
-    motion_counts = collections.Counter()
+    made_counts = {"motion": collections.Counter(), "chromatic": collections.Counter()}
     pool = {}
     attempts = 0
     while len(pool) < args.count * 30 and attempts < args.count * 3000:
         attempts += 1
-        candidate = make_candidate(rng, key, rhythms, bars, motion_counts)
+        candidate = make_candidate(rng, key, chromatic, rhythms, bars, made_counts)
         if candidate and candidate["shape"] not in used_shapes:
             pool[candidate["shape"]] = candidate
     total_weight = sum(weight for _, weight in rhythms)
@@ -512,8 +727,14 @@ def main():
         "sequence": {True: REPEAT_RHYTHM_CHANCE * SEQUENCE_CHANCE, False: 1 - REPEAT_RHYTHM_CHANCE * SEQUENCE_CHANCE}
                     if bars == 2 else {False: 1},
         "rest": {True: REST_CHANCE, False: 1 - REST_CHANCE},
-        "motion": {value: n / sum(motion_counts.values()) for value, n in motion_counts.items()},
+        "accidentals": ({c: w / sum(w for _, w in CHROMATIC_COUNTS[bars]) for c, w in CHROMATIC_COUNTS[bars]}
+                        if chromatic else {0: 1}),
     }
+    # the shares of the melodies as first made, before any were rejected
+    for feature in ("motion", "chromatic"):
+        if made_counts[feature]:
+            total = sum(made_counts[feature].values())
+            intended[feature] = {value: n / total for value, n in made_counts[feature].items()}
     picked = pick_varied(rng, pool.values(), args.count, intended)
     if len(picked) < args.count:
         sys.exit("Only found %d different snippets" % len(picked))

@@ -37,11 +37,12 @@ Track current updates and next steps here in this section.
 
 - tools/generate-snippets.py snippet generator, and 100 generated snippets (000025 - 000124): D major, not chromatic, 4/4, 1 measure
 - generator supports 2 measures (--bars 2), and 100 generated snippets (000125 - 000224): D major, not chromatic, 4/4, 2 measures
+- generator supports accidentals (--chromatic), and 25 generated snippets (000225 - 000249): D major, chromatic, 4/4, 1 measure
 
 ### Next steps
 
 - generate more snippets, one group at a time, reviewing a sample of 20 before each full batch (the user's plan, 2026-12-20; all major):
-    - chromatic, 4/4: 1 measure 25, 2 measures 25
+    - chromatic, 4/4: 2 measures 25
     - not chromatic, 3/4: 1 measure 50, 2 measures 50; chromatic, 3/4: 1 measure 15, 2 measures 15
     - not chromatic, 6/8: 1 measure 40, 2 measures 40; chromatic, 6/8: 1 measure 12, 2 measures 12
 - viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
@@ -85,4 +86,6 @@ Track current updates and next steps here in this section.
 - Generator rules agreed so far: freer melodies (any ending note, leaps on any scale note) but no tritone or 7th leaps; a leap of a 5th or more steps back; at most 3 of the same note in a row; no back and forth wobbles longer than 4 notes; rests in about 1 in 5 snippets, never first or last (a rest may end measure 1 or start measure 2); about 1 in 6 rhythms fill the whole measure; in 2 measure snippets, measure 2 repeats measure 1's rhythm 30% of the time, and about 12% of snippets are sequences (measure 1's melody repeated a step or third up or down, no rests); no measure exactly repeats the one before; span at most 17 semitones (fits every key after transposing); no two snippets share both rhythm and melodic shape.
 - The bias toward stepwise motion (about 60% steps, 20% thirds, 13% larger leaps, 7% repeated notes over 100 one-measure snippets; about 66% steps for two measures) is intended: realistic and good for beginners. Judge the mix over 100 or more snippets, not a 20-snippet sample, which leans toward the most common figures.
 - The variety picker measures rhythms (and rests) against their intended weights, not their share of the pool: rhythms with few notes have few distinct melodies, so they are rare in the pool and were being left out (the first 100 had no dotted halves). Sequences are measured the same way.
+- Accidental rules (agreed 2026-12-20): every chromatic note resolves by a half step to the next note (sharps up, flats and naturals down), with no rest between, and is never first or last, never longer than a quarter, and never next to another chromatic note. Kinds: passing (G G# A, C# C B) 45%, lower neighbor (A G# A) 35%, approach by another step or a leap (D C B, E G# A) 20%; no upper neighbors (A Bb A) and no chromatic runs for now. Spelling: sharps going up (D#, G#, A#, or F / C natural where a sharp would need E# or B#), flats or naturals going down (Eb, F, Ab, Bb, C). No augmented or diminished leaps. One measure snippets have 1 accidental (about 75%) or 2; two measure snippets will have 1 to 3.
+- Chromatic notes are weighted toward G# (CHROMATIC_NOTE_WEIGHTS): over 100 snippets about G# 30%, C 24%, D# 17%, A# 13%, F 8%, Bb 5%, Eb 2%, Ab 1%. Without weights F and C natural crowd out the rest, as each can resolve both up and down. The first accidental's kind and note are chosen before looking at the melody (melodies they don't fit are rejected), so the mix follows the weights; any further accidentals are chosen from what fits, weighted the same way, as requiring a chosen kind and note for every one almost never fits.
 - Longer melodies drift out of range, and the range rules reject leapy ones most (the first 2 measure draft was 74% steps). So figures are pulled back toward the starting note (PULL_TOWARD_START), and the picker balances each melody's motion (stepwise, mixed or leapy) against the melodies as first made, before rejection.
