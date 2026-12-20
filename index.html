@@ -4,10 +4,690 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Call and Response Practice Utility</title>
+    <meta name="theme-color" content="#4caf50">
+    <style>
+        /* ── Colors used throughout the page (the same as Practice Roulette and Violin Tuner) ── */
+        :root {
+            --green: #4caf50;
+            --green-hover: #45a049;
+            --blue: #3498db;
+            --blue-hover: #2980b9;
+            --red: #e74c3c;
+            --red-hover: #c0392b;
+        }
+
+        /* ── Page and header ─────────────────────────────────────────────── */
+        body {
+            font-family: 'Helvetica Neue', sans-serif;
+            background-color: #f7f7f7;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background-color: var(--green);
+            position: relative; /* for the ? button on its right */
+        }
+        h1 {
+            color: white;
+            padding: 20px 60px; /* room on both sides for the ? button, keeping the heading centered */
+            margin: 0;
+            text-align: center;
+        }
+        /* the round ? button on the right of the header, which shows or hides the instructions */
+        #helpBtn {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+        #helpBtn:hover,
+        #helpBtn[aria-expanded="true"] {
+            background-color: rgba(255, 255, 255, 0.35);
+        }
+
+        /* ── Main card ───────────────────────────────────────────────────── */
+        .container {
+            width: 80%;
+            margin: 20px auto;
+            max-width: 700px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+        }
+        /* the instructions at the top of the card, hidden until the ? button in the header is clicked */
+        .instructions {
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        /* ── Buttons ─────────────────────────────────────────────────────── */
+        button {
+            cursor: pointer;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            transition: background-color 0.3s;
+        }
+
+        /* ── Settings: a label on the left, and its buttons or dropdown on the right ── */
+        .settings {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 12px 15px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .setting-label {
+            font-weight: bold;
+            color: #333;
+            text-align: right;
+        }
+        .choice-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .choice-btn {
+            min-width: 64px;
+            padding: 8px 10px;
+            background-color: white;
+            color: var(--blue);
+            border: 2px solid var(--blue);
+            font-size: 1em;
+        }
+        .choice-btn:hover {
+            background-color: #eaf4fb;
+        }
+        .choice-btn.selected,
+        .choice-btn.selected:hover {
+            background-color: var(--blue);
+            color: white;
+        }
+        /* instruments that aren't supported yet (viola and cello) */
+        .choice-btn:disabled,
+        .choice-btn:disabled:hover {
+            cursor: not-allowed;
+            background-color: white;
+            color: #bbb;
+            border-color: #ddd;
+        }
+        select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1em;
+            background-color: white;
+        }
+
+        /* the tempo: a - button, a slider, a + button and the number of beats per minute */
+        .tempo-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tempo-btn {
+            width: 36px;
+            padding: 6px 0;
+            background-color: white;
+            color: var(--blue);
+            border: 2px solid var(--blue);
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+        .tempo-btn:hover {
+            background-color: #eaf4fb;
+        }
+        #tempoSlider {
+            flex: 1;
+            max-width: 220px;
+            accent-color: var(--blue);
+        }
+        #tempoValue {
+            min-width: 4.5em;
+            color: #333;
+        }
+
+        /* ── New snippet and Play again buttons ──────────────────────────── */
+        .play-row {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .play-btn {
+            font-size: 1.1em;
+            padding: 12px 24px;
+        }
+        #newBtn {
+            background-color: var(--green);
+        }
+        #newBtn:hover {
+            background-color: var(--green-hover);
+        }
+        #againBtn {
+            background-color: var(--blue);
+        }
+        #againBtn:hover {
+            background-color: var(--blue-hover);
+        }
+        /* New snippet is disabled while the list of snippets loads, Play again until there is a snippet to play */
+        #newBtn:disabled,
+        #againBtn:disabled {
+            cursor: default;
+            background-color: #bbb;
+        }
+        /* while music is playing, the button that started it becomes a red stop button (these rules, and the
+           disabled ones above, use the ids so they override the colors above) */
+        #newBtn.playing,
+        #againBtn.playing {
+            background-color: var(--red);
+        }
+        #newBtn.playing:hover,
+        #againBtn.playing:hover {
+            background-color: var(--red-hover);
+        }
+        /* error messages, e.g. when no snippet matches the settings */
+        #message {
+            text-align: center;
+            color: var(--red);
+            margin: 10px 0 0;
+        }
+        /* no space is kept for the message when there isn't one */
+        #message:empty {
+            display: none;
+        }
+
+        /* ── The music notation ──────────────────────────────────────────── */
+        #music {
+            margin-top: 20px;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #222; /* the notation is drawn in this color (it uses currentColor) */
+        }
+        #notation {
+            max-width: 100%;
+            text-align: center;
+        }
+        /* the SVG is given its width by showMusic(), and shrinks to fit narrow screens */
+        #notation svg {
+            max-width: 100%;
+            height: auto;
+        }
+        .placeholder {
+            color: #888;
+            text-align: center;
+        }
+        /* which snippet is shown, e.g. "Snippet 10 in B♭ major", under the notation */
+        #caption {
+            text-align: center;
+            color: #888;
+            font-size: 0.85em;
+            margin: 6px 0 0;
+            min-height: 1.2em;
+        }
+
+        /* ── Footer ──────────────────────────────────────────────────────── */
+        footer {
+            text-align: center;
+            padding: 16px;
+            font-size: 0.75em;
+            color: #888;
+        }
+
+        /* ── Phones ──────────────────────────────────────────────────────── */
+        @media (max-width: 500px) {
+            .container {
+                width: auto;
+                margin: 12px;
+                padding: 15px;
+            }
+            /* labels above their settings, to leave the full width for the buttons */
+            .settings {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
+            .setting-label {
+                text-align: left;
+                margin-top: 8px;
+            }
+        }
+    </style>
 </head>
 <body>
     <header>
         <h1>Call and Response</h1>
+        <!-- shows or hides the instructions at the top of the card (see toggleInstructions()) -->
+        <button id="helpBtn" title="How to use Call and Response" aria-label="How to use Call and Response" aria-expanded="false" aria-controls="instructions">?</button>
     </header>
+    <div class="container">
+        <!-- instructions, hidden until the ? button in the header is clicked -->
+        <p id="instructions" class="instructions" hidden>
+            Choose your settings, then click "New snippet" to hear a short piece of music.<br/>
+            Try to play it back on your instrument, then click "Reveal music" to check yourself.<br/>
+            Click "Play again" to hear the same snippet again. In 6/8 time, the tempo counts dotted quarter notes.
+        </p>
+
+        <!-- the settings, which start at DEFAULTS each time the page loads (see the select...() functions) -->
+        <div class="settings">
+            <!-- instrument: viola and cello need the music moved to their range and clef, which isn't done yet -->
+            <span class="setting-label">Instrument</span>
+            <div class="choice-buttons">
+                <button class="choice-btn instrument-btn" data-value="violin">Violin</button>
+                <button class="choice-btn instrument-btn" data-value="viola" disabled title="Coming soon">Viola</button>
+                <button class="choice-btn instrument-btn" data-value="cello" disabled title="Coming soon">Cello</button>
+            </div>
+
+            <!-- key: the options are added by showKeyOptions() -->
+            <label class="setting-label" for="keySelect">Key</label>
+            <div>
+                <select id="keySelect"></select>
+            </div>
+
+            <!-- whether the snippet may use notes outside the key: Yes picks from all snippets, so some will have
+                 accidentals and some won't (see pickSnippet()) -->
+            <span class="setting-label">Allow Accidentals?</span>
+            <div class="choice-buttons">
+                <button class="choice-btn chromatic-btn" data-value="false">No</button>
+                <button class="choice-btn chromatic-btn" data-value="true">Yes</button>
+            </div>
+
+            <span class="setting-label">Time Signature</span>
+            <div class="choice-buttons">
+                <button class="choice-btn time-btn" data-value="4/4">4/4</button>
+                <button class="choice-btn time-btn" data-value="3/4">3/4</button>
+                <button class="choice-btn time-btn" data-value="6/8">6/8</button>
+            </div>
+
+            <span class="setting-label">Length</span>
+            <div class="choice-buttons">
+                <button class="choice-btn bars-btn" data-value="1">1 measure</button>
+                <button class="choice-btn bars-btn" data-value="2">2 measures</button>
+            </div>
+
+            <label class="setting-label" for="tempoSlider">Tempo</label>
+            <div class="tempo-row">
+                <button id="tempoDownBtn" class="tempo-btn" aria-label="Slower">-</button>
+                <input id="tempoSlider" type="range" min="40" max="160" step="1" value="72">
+                <button id="tempoUpBtn" class="tempo-btn" aria-label="Faster">+</button>
+                <span id="tempoValue">72 bpm</span>
+            </div>
+        </div>
+
+        <!-- note the text and color of these buttons change while music is playing (see startPlayback()) -->
+        <div class="play-row">
+            <button id="newBtn" class="play-btn">New snippet</button>
+            <button id="againBtn" class="play-btn" disabled>Play again</button>
+        </div>
+        <p id="message" role="alert"></p>
+
+        <!-- the notation of the current snippet, hidden behind the Reveal music button until the user wants to check
+             their playing (see hideMusic() and revealMusic()) -->
+        <div id="music">
+            <p id="placeholder" class="placeholder">Click "New snippet" to hear your first snippet.</p>
+            <button id="revealBtn" class="choice-btn" hidden>Reveal music</button>
+            <!-- the notation and caption, filled in by showMusic() -->
+            <div id="notation" hidden>
+                <div id="notationDrawing"></div>
+                <p id="caption"></p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Violin sound from the VSCO 2 Community Edition samples. Music notation drawn with VexFlow.
+    </footer>
+
+    <!-- VexFlow, which draws the music notation. It defines the VexFlow global used by render-music.js, so it is
+         loaded with a plain script tag before the modules below. -->
+    <script src="lib/vexflow-5.12.0-bravura.js"></script>
+
+    <script type="module">
+        import { renderMusic } from "./scripts/render-music.js";
+        import { playMusic } from "./scripts/play-music.js";
+        import { transposeMusic } from "./scripts/transpose-music.js";
+
+        // ── Settings ─────────────────────────────────────────────────────────
+
+        // the keys in the key dropdown, from C. Snippets are written in D major or D minor and transposed to these.
+        const MAJOR_TONICS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+        const MINOR_TONICS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
+
+        // the settings the page starts with each time it loads
+        const DEFAULTS = {
+            instrument: "violin",
+            key: "D major",
+            chromatic: false,
+            timeSignature: "4/4",
+            bars: 1,
+            tempo: 72
+        };
+
+        // the tempo range, in beats per minute (also set on the slider in the HTML)
+        const MIN_TEMPO = 40;
+        const MAX_TEMPO = 160;
+
+        // the notation is drawn this many times larger than VexFlow's normal size (it still shrinks to fit phones)
+        const MUSIC_SCALE = 1.5;
+
+        // ── State ────────────────────────────────────────────────────────────
+
+        let settings = { ...DEFAULTS };  // the current settings, the same fields as DEFAULTS
+        let snippetIndex = [];           // every snippet's entry in music-snippets/index.json
+        const snippetCache = new Map();  // snippet files already downloaded, by file name
+        let current = null;              // the snippet being shown: { file, snippet } (snippet is transposed)
+        let upcoming = null;             // the next snippet, picked ahead of time (see prepareNextSnippet())
+        let playback = null;             // the playback object from playMusic(), while music is playing
+        let playingButton = null;        // the button that started the music playing, which is now a stop button
+
+        // ── Picking snippets ─────────────────────────────────────────────────
+
+        // downloads a snippet file, or returns it from the cache if it was downloaded before
+        async function loadSnippet(file) {
+            if (!snippetCache.has(file)) {
+                const response = await fetch("music-snippets/" + file);
+                if (!response.ok) {
+                    throw new Error("Could not load snippet " + file);
+                }
+                snippetCache.set(file, await response.json());
+            }
+            return snippetCache.get(file);
+        }
+
+        // a copy of a list in random order
+        function shuffled(list) {
+            const copy = [...list];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // Picks a random snippet matching the settings, transposed to the chosen key, as { file, snippet }. When
+        // accidentals are allowed, snippets with and without accidentals both match. Avoids
+        // the snippet being shown now, unless it is the only one that matches. Snippets that won't fit the violin's
+        // first position range in the chosen key are skipped. Returns null if no snippet matches.
+        async function pickSnippet(choices) {
+            const [tonic, mode] = choices.key.split(" ");
+            let matches = snippetIndex.filter(entry =>
+                entry.majorKey === (mode === "major") &&
+                (choices.chromatic || !entry.chromatic) &&
+                entry.timeSignature === choices.timeSignature &&
+                entry.bars === choices.bars
+            );
+            if (current && matches.length > 1) {
+                matches = matches.filter(entry => entry.file !== current.file);
+            }
+            for (const entry of shuffled(matches)) {
+                const transposed = transposeMusic(await loadSnippet(entry.file), tonic);
+                if (transposed) {
+                    return { file: entry.file, snippet: transposed };
+                }
+            }
+            return null;
+        }
+
+        // Starts picking the next snippet in the background, so "New snippet" can play it straight away. Browsers
+        // only allow audio to start straight from a click, so there is no time to download a file first.
+        function prepareNextSnippet() {
+            const next = { settings: { ...settings }, ready: false, result: null };
+            next.promise = pickSnippet(next.settings).then(result => {
+                next.result = result;
+                next.ready = true;
+                return result;
+            });
+            upcoming = next;
+        }
+
+        // ── Playing ──────────────────────────────────────────────────────────
+
+        // called by the New snippet button: shows and plays the snippet picked ahead of time
+        async function newSnippet() {
+            stopPlayback();
+            showMessage("");
+            // the snippet is normally ready by now. If not (e.g. on a slow connection), wait for it.
+            let next;
+            try {
+                next = upcoming.ready ? upcoming.result : await upcoming.promise;
+            } catch (error) {
+                showMessage(error.message);
+                prepareNextSnippet(); // try again next time
+                return;
+            }
+            if (!next) {
+                showMessage("Sorry, there are no snippets for these settings yet.");
+                return;
+            }
+
+            current = next;
+            startPlayback(document.getElementById("newBtn"));
+            hideMusic();
+            showMusic();
+            document.getElementById("againBtn").disabled = false;
+            prepareNextSnippet();
+        }
+
+        // plays the current snippet, turning button (New snippet or Play again) into a stop button meanwhile
+        function startPlayback(button) {
+            stopPlayback();
+            try {
+                playback = playMusic(current.snippet, settings.tempo, settings.instrument);
+            } catch (error) {
+                showMessage("The music could not be played (" + error.message + ").");
+                return;
+            }
+            playingButton = button;
+            button.dataset.label = button.textContent;
+            button.textContent = "Stop";
+            button.classList.add("playing");
+
+            // go back to the normal buttons when the music ends, unless something else has started playing since
+            const thisPlayback = playback;
+            thisPlayback.done.then(() => {
+                if (playback === thisPlayback) {
+                    stopPlayback();
+                }
+            }, error => {
+                if (playback === thisPlayback) {
+                    stopPlayback();
+                    showMessage("The music could not be played (" + error.message + ").");
+                }
+            });
+        }
+
+        // stops any music playing, and puts the stop button back to how it was
+        function stopPlayback() {
+            if (playback) {
+                playback.stop();
+                playback = null;
+            }
+            if (playingButton) {
+                playingButton.textContent = playingButton.dataset.label;
+                playingButton.classList.remove("playing");
+                playingButton = null;
+            }
+        }
+
+        // ── Drawing ──────────────────────────────────────────────────────────
+
+        // hides the notation behind the Reveal music button, for a new snippet
+        function hideMusic() {
+            document.getElementById("placeholder").hidden = true;
+            document.getElementById("notation").hidden = true;
+            document.getElementById("revealBtn").hidden = false;
+        }
+
+        // called by the Reveal music button: shows the notation of the current snippet
+        function revealMusic() {
+            document.getElementById("revealBtn").hidden = true;
+            document.getElementById("notation").hidden = false;
+        }
+
+        // draws the current snippet's notation (which may still be hidden), with a caption saying which snippet it is
+        async function showMusic() {
+            const shown = current;
+            // VexFlow draws music symbols with a font, which must have loaded first
+            await document.fonts.ready;
+            if (shown !== current) {
+                return; // another snippet was picked meanwhile
+            }
+            const svg = renderMusic(shown.snippet);
+            svg.style.width = (Number(svg.getAttribute("width")) * MUSIC_SCALE) + "px";
+            svg.setAttribute("role", "img");
+            svg.setAttribute("aria-label", "Music notation for the snippet");
+            document.getElementById("notationDrawing").replaceChildren(svg);
+
+            const number = parseInt(shown.file, 10); // e.g. "000010.json" is snippet 10
+            document.getElementById("caption").textContent = "Snippet " + number + " in " + displayKey(shown.snippet.key);
+        }
+
+        // a key name for showing on the page, with real sharp and flat signs, e.g. "Bb major" becomes "B♭ major"
+        function displayKey(key) {
+            return key.replace(/^([A-G])#/, "$1♯").replace(/^([A-G])b/, "$1♭");
+        }
+
+        // adds an option to the key dropdown for each major and minor key
+        function showKeyOptions() {
+            const select = document.getElementById("keySelect");
+            for (const [mode, tonics] of [["major", MAJOR_TONICS], ["minor", MINOR_TONICS]]) {
+                const group = document.createElement("optgroup");
+                group.label = mode === "major" ? "Major keys" : "Minor keys";
+                for (const tonic of tonics) {
+                    const option = document.createElement("option");
+                    option.value = tonic + " " + mode;
+                    option.textContent = displayKey(option.value);
+                    group.appendChild(option);
+                }
+                select.appendChild(group);
+            }
+        }
+
+        function showMessage(text) {
+            document.getElementById("message").textContent = text;
+        }
+
+        // marks the button in a row of choice buttons (e.g. ".time-btn") whose data-value matches value as selected
+        function showSelected(buttonClass, value) {
+            document.querySelectorAll(buttonClass).forEach(button => {
+                button.classList.toggle("selected", button.dataset.value === String(value));
+            });
+        }
+
+        // called by the ? button in the header: shows or hides the instructions at the top of the card
+        function toggleInstructions() {
+            const instructions = document.getElementById("instructions");
+            instructions.hidden = !instructions.hidden;
+            document.getElementById("helpBtn").setAttribute("aria-expanded", !instructions.hidden);
+        }
+
+        // ── Changing settings ────────────────────────────────────────────────
+
+        // Changes a setting. Settings that change which snippets match start picking the next snippet again. The
+        // snippet already shown stays as it is.
+        function changeSetting(name, value) {
+            settings[name] = value;
+            if (name !== "instrument" && name !== "tempo" && snippetIndex.length > 0) {
+                prepareNextSnippet();
+            }
+        }
+
+        function selectInstrument(name) {
+            changeSetting("instrument", name);
+            showSelected(".instrument-btn", name);
+        }
+
+        function selectKey(key) {
+            changeSetting("key", key);
+            document.getElementById("keySelect").value = key;
+        }
+
+        function selectChromatic(chromatic) {
+            changeSetting("chromatic", chromatic);
+            showSelected(".chromatic-btn", chromatic);
+        }
+
+        function selectTimeSignature(timeSignature) {
+            changeSetting("timeSignature", timeSignature);
+            showSelected(".time-btn", timeSignature);
+        }
+
+        function selectBars(bars) {
+            changeSetting("bars", bars);
+            showSelected(".bars-btn", bars);
+        }
+
+        // sets the tempo, kept within MIN_TEMPO to MAX_TEMPO. It applies the next time music is played.
+        function selectTempo(tempo) {
+            const clamped = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, Math.round(tempo)));
+            changeSetting("tempo", clamped);
+            document.getElementById("tempoSlider").value = clamped;
+            document.getElementById("tempoValue").textContent = clamped + " bpm";
+        }
+
+        // ── Page setup ───────────────────────────────────────────────────────
+
+        // buttons and other controls (this is a module, so its functions can't be used in onclick attributes)
+        document.getElementById("helpBtn").addEventListener("click", toggleInstructions);
+        document.querySelectorAll(".instrument-btn").forEach(button => {
+            button.addEventListener("click", () => selectInstrument(button.dataset.value));
+        });
+        document.getElementById("keySelect").addEventListener("change", event => selectKey(event.target.value));
+        document.querySelectorAll(".chromatic-btn").forEach(button => {
+            button.addEventListener("click", () => selectChromatic(button.dataset.value === "true"));
+        });
+        document.querySelectorAll(".time-btn").forEach(button => {
+            button.addEventListener("click", () => selectTimeSignature(button.dataset.value));
+        });
+        document.querySelectorAll(".bars-btn").forEach(button => {
+            button.addEventListener("click", () => selectBars(Number(button.dataset.value)));
+        });
+        document.getElementById("tempoSlider").addEventListener("input", event => selectTempo(Number(event.target.value)));
+        document.getElementById("tempoDownBtn").addEventListener("click", () => selectTempo(settings.tempo - 1));
+        document.getElementById("tempoUpBtn").addEventListener("click", () => selectTempo(settings.tempo + 1));
+
+        // each play button stops the music if it started it, otherwise starts its own
+        const newBtn = document.getElementById("newBtn");
+        const againBtn = document.getElementById("againBtn");
+        newBtn.addEventListener("click", () => playingButton === newBtn ? stopPlayback() : newSnippet());
+        againBtn.addEventListener("click", () => playingButton === againBtn ? stopPlayback() : startPlayback(againBtn));
+        document.getElementById("revealBtn").addEventListener("click", revealMusic);
+
+        // start with the default settings
+        showKeyOptions();
+        selectInstrument(DEFAULTS.instrument);
+        selectKey(DEFAULTS.key);
+        selectChromatic(DEFAULTS.chromatic);
+        selectTimeSignature(DEFAULTS.timeSignature);
+        selectBars(DEFAULTS.bars);
+        selectTempo(DEFAULTS.tempo);
+
+        // load the list of snippets, then pick the first one ahead of time
+        newBtn.disabled = true;
+        try {
+            const response = await fetch("music-snippets/index.json");
+            snippetIndex = (await response.json()).snippets;
+            prepareNextSnippet();
+            newBtn.disabled = false;
+        } catch (error) {
+            showMessage("The list of snippets could not be loaded. Please reload the page to try again.");
+        }
+    </script>
 </body>
 </html>

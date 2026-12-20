@@ -30,11 +30,13 @@ Track current updates and next steps here in this section.
 - scripts/play-music-synthesized.js plays a snippet with a synthesized violin, viola or cello sound
 - both scripts converted to ES modules
 - recorded violin playback (VSCO 2 CE samples in audio-samples/violin/), with play-music.js choosing recorded or synthesized sound per instrument
+- index.html page built (styled like Violin Tuner): settings for instrument, key, accidentals, time signature, length and tempo; New snippet and Play again buttons; notation shown under them
+- scripts/transpose-music.js transposes snippets to any of 24 keys within first position (all 24 snippets fit every key)
 
 ### Next steps
 
-- build the page: load index.json, pick a snippet, play it and render notation
 - generate more snippets (target 1000 - 2000)
+- viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
 
 ### Decisions
 
@@ -64,3 +66,10 @@ Track current updates and next steps here in this section.
 - Recorded samples live in audio-samples/<instrument>/ as mono AAC .m4a files (encoded with macOS afconvert), with a README giving source, license and processing. Violin: VSCO 2 Community Edition solo violin, arco vibrato, f dynamic (CC0), 11 pitches G3 to C6, trimmed to 5 seconds. VSCO has no solo viola or cello (only sections), and the Univ. of Iowa samples were rejected (short notes, no vibrato, ff only, intonation drift).
 - tools/ holds developer scripts that are not part of the site (excluded in _config.yml), e.g. tools/prepare-violin-samples.py, which downloads and processes the violin samples and prints their tuningCents table. They are run by hand, never as a build step.
 - Tempo is beats per minute where the beat is a quarter note in 4/4 and 3/4 and a dotted quarter in 6/8.
+- scripts/transpose-music.js exports transposeMusic(snippet, tonic) (e.g. "Bb"), keeping major or minor. It moves notes by interval (letters plus semitones), so spelling follows the new key (double sharps and flats possible in chromatic snippets). Of the octaves that keep every note in G3 to B5, it picks the smallest move (D stays unchanged), with ties going to the most central range. Returns null if nothing fits; the page then skips that snippet.
+- Keys offered: major C Db D Eb E F F# G Ab A Bb B, minor C C# D Eb E F F# G G# A Bb B.
+- Defaults: violin, D major, accidentals not allowed, 4/4, 1 measure, 72 bpm. "Allow Accidentals?" No picks only snippets with chromatic false; Yes picks from all snippets (chromatic true or false), so accidentals are possible but not guaranteed.
+- Page behavior: "New snippet" picks a random matching snippet (not the one just shown, unless it is the only match), transposes it, and plays it. Its notation is drawn but hidden behind a "Reveal music" button, so the user can try playing it back before checking. "Play again" replays the current snippet at the current tempo and instrument. Changing settings only affects the next New snippet. While music plays, the button that started it becomes a red Stop button. No count-in.
+- playMusic must be called synchronously inside the click (it resumes the AudioContext there, which Safari requires), so the page picks and downloads the next snippet ahead of time (prepareNextSnippet()) whenever the settings change and after each New snippet.
+- Page settings are not saved (2026-12-19): the page starts at DEFAULTS on every load. If saving is added back, prefix localStorage names (e.g. "callAndResponse.key"), because the sister projects share the www.alexdevine.com origin and Violin Tuner already uses "instrument" and "key".
+- The page script is an inline ES module in index.html, so controls use addEventListener rather than onclick attributes.
