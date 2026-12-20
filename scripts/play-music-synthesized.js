@@ -1,37 +1,17 @@
 /*
  * play-music-synthesized.js
  *
- * Plays a Call and Response music snippet (the JSON format stored in
- * music-snippets/) with the Web Audio API, using a simple synthesized
- * string sound: "violin", "viola" or "cello".
+ * Plays a Call and Response music snippet with a synthesized string sound:
+ * "violin", "viola" or "cello". Exports playMusic.
  *
- * This is an ES module that exports a single function, playMusic. Everything
- * else in this file is private to it.
- *
- * Usage, from a <script type="module">:
- *     import { playMusic } from "./scripts/play-music-synthesized.js";
- *     const playback = playMusic(snippet, 72, "violin");
- *     playback.done.then(function () { ... });   // the music has finished (or was stopped)
- *     playback.stop();                           // stop early
- *
- * Browsers only allow audio to start after a user action, so call playMusic
- * from a click (or similar) event handler.
- *
- * Tempo is in beats per minute. The beat is a quarter note in 4/4 and 3/4, and
- * a dotted quarter in 6/8 (the pulse you would tap your foot to).
+ * Pages should not import this directly; use play-music.js, which picks the
+ * synthesized or recorded sound for each instrument.
  *
  * Notes are played at the pitches written in the snippet, whatever the
  * instrument; the instrument only changes the tone.
  */
 
-// Length of each snippet duration, in quarter notes.
-const NOTE_LENGTHS = {
-    "eighth": 0.5,
-    "quarter": 1,
-    "dotted-quarter": 1.5,
-    "half": 2,
-    "dotted-half": 3
-};
+import { createRoom, midiToFrequency, pitchToMidi, startPlayback } from "./play-music-common.js";
 
 // Synthesizer settings for each instrument. The sound is a sawtooth wave (close
 // to the shape of a bowed string's vibration), shaped by an envelope (how the
@@ -76,71 +56,14 @@ const INSTRUMENTS = {
     }
 };
 
-const SOUNDING_FRACTION = 0.92;  // part of each note's length that sounds (the rest is a tiny gap)
-const NOTE_VOLUME = 0.3;       // peak volume of a single note (0 to 1)
+const NOTE_VOLUME = 0.3;         // peak volume of a single note (0 to 1)
 const VIBRATO_DELAY = 0.15;      // seconds into a note before vibrato starts
 const VIBRATO_RAMP = 0.25;       // seconds for vibrato to reach full width
-const REVERB_SECONDS = 1.5;      // length of the room echo
 const REVERB_MIX = 0.18;         // how much room echo to mix in (0 to 1)
-const START_DELAY = 0.1;         // seconds between calling playMusic and the first note
-const STOP_FADE = 0.05;          // seconds to fade out when stopped early
-
-// One audio context is shared by every playback; browsers limit how many can exist.
-let sharedAudioContext = null;
-
-function getAudioContext() {
-    if (!sharedAudioContext) {
-        sharedAudioContext = new AudioContext();
-    }
-    return sharedAudioContext;
-}
 
 /*
- * Converts a snippet pitch such as "A4" or "Bb3" into a frequency in Hz
- * (A4 = 440 Hz).
- */
-function pitchToFrequency(pitch) {
-    const match = /^([A-G])(##|#|bb|b)?(\d)$/.exec(pitch);
-    if (!match) {
-        throw new Error("Unrecognized pitch: " + pitch);
-    }
-    const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[match[1]];
-    const alteration = { "##": 2, "#": 1, "": 0, "b": -1, "bb": -2 }[match[2] || ""];
-    const midiNumber = 12 * (Number(match[3]) + 1) + semitones + alteration;
-    return 440 * Math.pow(2, (midiNumber - 69) / 12);
-}
-
-/*
- * Returns the length of a quarter note in seconds, for a time signature and
- * tempo. In compound meters such as 6/8, the beat is a dotted quarter.
- */
-function quarterNoteSeconds(timeSignature, tempo) {
-    const [numBeats, beatValue] = timeSignature.split("/").map(Number);
-    const isCompound = beatValue === 8 && numBeats % 3 === 0;
-    const quartersPerBeat = isCompound ? 1.5 : 1;
-    return 60 / tempo / quartersPerBeat;
-}
-
-/*
- * Creates a reverb (room echo) from a burst of fading random noise.
- */
-function createReverb(context) {
-    const length = Math.floor(context.sampleRate * REVERB_SECONDS);
-    const impulse = context.createBuffer(2, length, context.sampleRate);
-    for (let channel = 0; channel < 2; channel++) {
-        const data = impulse.getChannelData(channel);
-        for (let i = 0; i < length; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3);
-        }
-    }
-    const reverb = context.createConvolver();
-    reverb.buffer = impulse;
-    return reverb;
-}
-
-/*
- * Builds the instrument's sound chain (body filters plus reverb) feeding into
- * destination, and returns the node that notes should connect to.
+ * Builds the instrument's sound chain (body filters, then the room) feeding
+ * into destination, and returns the node that notes should connect to.
  */
 function createInstrumentChain(context, destination, instrument) {
     const input = context.createGain();
@@ -161,19 +84,7 @@ function createInstrumentChain(context, destination, instrument) {
         last = filter;
     });
 
-    // Mix the direct sound with a little room echo.
-    const dry = context.createGain();
-    dry.gain.value = 1 - REVERB_MIX;
-    last.connect(dry);
-    dry.connect(destination);
-
-    const wet = context.createGain();
-    wet.gain.value = REVERB_MIX;
-    const reverb = createReverb(context);
-    last.connect(reverb);
-    reverb.connect(wet);
-    wet.connect(destination);
-
+    last.connect(createRoom(context, destination, REVERB_MIX));
     return input;
 }
 
@@ -219,91 +130,30 @@ function scheduleNote(context, output, frequency, start, length, instrument) {
 }
 
 /*
- * Schedules a whole snippet on any audio context (including an
- * OfflineAudioContext, for rendering to a file), starting at startTime.
- * Returns { sources, endTime }.
+ * Schedules a list of notes (from snippetNotes) on any audio context,
+ * starting at startTime. Returns the audio sources started.
  */
-function scheduleMusic(context, destination, snippet, tempo, instrumentName, startTime) {
-    const instrument = INSTRUMENTS[instrumentName];
-    if (!instrument) {
-        throw new Error("Unknown instrument: " + instrumentName);
-    }
-
-    const input = createInstrumentChain(context, destination, instrument);
-    const quarterSeconds = quarterNoteSeconds(snippet.timeSignature, tempo);
+function scheduleNotes(context, output, notes, startTime, instrument) {
+    const input = createInstrumentChain(context, output, instrument);
     const sources = [];
-    let time = startTime;
-
-    snippet.measures.forEach(function (measure) {
-        measure.forEach(function (note) {
-            const length = NOTE_LENGTHS[note.d];
-            if (length === undefined) {
-                throw new Error("Unrecognized duration: " + note.d);
-            }
-            const seconds = length * quarterSeconds;
-            if (note.p !== "rest") {
-                const frequency = pitchToFrequency(note.p);
-                const noteSources = scheduleNote(context, input, frequency, time, seconds * SOUNDING_FRACTION, instrument);
-                sources.push(...noteSources);
-            }
-            time += seconds;
-        });
+    notes.forEach(function (note) {
+        const frequency = midiToFrequency(pitchToMidi(note.pitch));
+        sources.push(...scheduleNote(context, input, frequency, startTime + note.start, note.length, instrument));
     });
-
-    return { sources: sources, endTime: time };
+    return sources;
 }
 
 /*
  * Plays a snippet object at the given tempo (beats per minute) on the given
- * instrument ("violin", the default, "viola" or "cello").
- *
- * Returns a playback object:
- *     done:     a Promise that resolves when the music finishes or is stopped
- *     stop():   stops the music early
- *     duration: length of the music in seconds
+ * instrument ("violin", "viola" or "cello"). Returns { done, stop(), duration };
+ * see startPlayback in play-music-common.js.
  */
 export function playMusic(snippet, tempo, instrumentName) {
-    const context = getAudioContext();
-    context.resume();
-
-    // Each playback gets its own volume control, so stop() only affects this one.
-    const output = context.createGain();
-    output.connect(context.destination);
-
-    const startTime = context.currentTime + START_DELAY;
-    const scheduled = scheduleMusic(context, output, snippet, tempo, instrumentName || "violin", startTime);
-
-    // A silent marker that ends exactly when the music does. Its "ended" event
-    // follows the audio clock, so done resolves in time with what is heard.
-    const marker = context.createConstantSource();
-    marker.offset.value = 0;
-    marker.connect(output);
-    marker.start(startTime);
-    marker.stop(scheduled.endTime);
-
-    const done = new Promise(function (resolve) {
-        marker.onended = function () {
-            resolve();
-            // Disconnect once the room echo has died away.
-            setTimeout(function () {
-                output.disconnect();
-            }, REVERB_SECONDS * 1000);
-        };
-    });
-
-    function stop() {
-        const now = context.currentTime;
-        output.gain.cancelScheduledValues(now);
-        output.gain.setValueAtTime(output.gain.value, now);
-        output.gain.linearRampToValueAtTime(0, now + STOP_FADE);
-        scheduled.sources.concat([marker]).forEach(function (source) {
-            source.stop(now + STOP_FADE);
-        });
+    const instrument = INSTRUMENTS[instrumentName];
+    if (!instrument) {
+        throw new Error("Unknown instrument: " + instrumentName);
     }
-
-    return {
-        done: done,
-        stop: stop,
-        duration: scheduled.endTime - startTime
-    };
+    return startPlayback(snippet, tempo, null, function (context, output, notes, startTime) {
+        return scheduleNotes(context, output, notes, startTime, instrument);
+    });
 }

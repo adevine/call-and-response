@@ -29,6 +29,7 @@ Track current updates and next steps here in this section.
 - VexFlow 5.12.0 added to lib/, and scripts/render-music.js renders a snippet to SVG (tested on 5 snippets)
 - scripts/play-music-synthesized.js plays a snippet with a synthesized violin, viola or cello sound
 - both scripts converted to ES modules
+- recorded violin playback (VSCO 2 CE samples in audio-samples/violin/), with play-music.js choosing recorded or synthesized sound per instrument
 
 ### Next steps
 
@@ -49,10 +50,17 @@ Track current updates and next steps here in this section.
 - Tempo is not stored in snippets. The user will choose the tempo, default 72 bpm.
 - Notation rendering: VexFlow (MIT), drawing SVG. Pinned to VexFlow 5.12.0, stored as lib/vexflow-5.12.0-bravura.js (the build with only the Bravura music font and Academico text font embedded), loaded with a plain script tag, not a CDN, so the site has no external runtime dependency. License files sit next to it in lib/.
 - VexFlow 5 draws music symbols as SVG text in the Bravura font, so the page must wait for fonts (await document.fonts.ready) before the first render.
-- Our scripts are ES modules that each export a single function, loaded with <script type="module"> and import, so nothing else leaks into the global namespace. VexFlow is the exception: its build defines one VexFlow global, so it is loaded with a plain script tag before the modules. Modules need http (Live Server locally, GitHub Pages when deployed), not file://.
+- Our scripts are ES modules, loaded with <script type="module"> and import, so nothing leaks into the global namespace. A module may export several things, but only what other files need: nothing meant to be private. VexFlow is the exception: its build defines one VexFlow global, so it is loaded with a plain script tag before the modules. Modules need http (Live Server locally, GitHub Pages when deployed), not file://.
 - scripts/render-music.js exports renderMusic(snippet), which returns an <svg> element. The SVG has a viewBox (scales with CSS) and uses currentColor (follows the CSS color).
 - Accidentals: VexFlow's Accidental.applyAccidentals, called once per measure. It skips accidentals covered by the key signature, shows one when a note differs from the key signature or from an earlier note on the same staff position (letter + octave) in that measure, and so resets at each barline.
 - Transposition (later) happens on the snippet JSON before rendering, so the renderer only ever sees the final key and pitches.
 - Audio playback: our own Web Audio code (no audio library), scheduling notes from the snippet durations at the chosen tempo. May be revisited later.
-- scripts/play-music-synthesized.js exports playMusic(snippet, tempo, instrument), returning { done (Promise), stop(), duration }. Instrument is "violin" (default), "viola" or "cello": a synthesized sound (sawtooth wave, bow envelope, delayed vibrato, body-resonance filters, light reverb), not recorded samples. Pitches play as written whatever the instrument: for viola or cello, the page will transpose snippets (e.g. an octave down for cello) before passing them to playMusic or renderMusic. A play-music-recorded.js using recorded samples, with the same playMusic interface, may be added later.
+- Playback files in scripts/:
+    - play-music.js: the only playback file pages import. Exports playMusic(snippet, tempo, instrument), returning { done (Promise), stop(), duration }. Instrument is "violin" (default), "viola" or "cello". It delegates to the recorded or synthesized version per instrument (currently violin = recorded, viola and cello = synthesized), so that choice changes only here.
+    - play-music-recorded.js: plays recorded samples. INSTRUMENT_SAMPLES lists each instrument's sample files with a measured tuningCents correction; viola and cello are null (throws "No recorded samples for ... yet"). Each note uses the nearest sample, pitch-shifted. Samples download on the first playMusic call for an instrument (done waits for them) and are cached.
+    - play-music-synthesized.js: synthesized sound (sawtooth wave, bow envelope, delayed vibrato, body-resonance filters).
+    - play-music-common.js: shared code (snippet timing, pitch conversion, shared AudioContext, reverb, the playback object).
+- Pitches play as written whatever the instrument: for viola or cello, the page will transpose snippets (e.g. an octave down for cello) before passing them to playMusic or renderMusic.
+- Recorded samples live in audio-samples/<instrument>/ as mono AAC .m4a files (encoded with macOS afconvert), with a README giving source, license and processing. Violin: VSCO 2 Community Edition solo violin, arco vibrato, f dynamic (CC0), 11 pitches G3 to C6, trimmed to 5 seconds. VSCO has no solo viola or cello (only sections), and the Univ. of Iowa samples were rejected (short notes, no vibrato, ff only, intonation drift).
+- tools/ holds developer scripts that are not part of the site (excluded in _config.yml), e.g. tools/prepare-violin-samples.py, which downloads and processes the violin samples and prints their tuningCents table. They are run by hand, never as a build step.
 - Tempo is beats per minute where the beat is a quarter note in 4/4 and 3/4 and a dotted quarter in 6/8.
