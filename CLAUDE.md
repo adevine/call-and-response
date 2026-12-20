@@ -27,6 +27,8 @@ Track current updates and next steps here in this section.
 - initial project skeleton created
 - first 24 sample snippets created in music-snippets (one per combination of major/minor, chromatic, time signature and 1 or 2 bars)
 - VexFlow 5.12.0 added to lib/, and scripts/render-music.js renders a snippet to SVG (tested on 5 snippets)
+- scripts/play-music-synthesized.js plays a snippet with a synthesized violin, viola or cello sound
+- both scripts converted to ES modules
 
 ### Next steps
 
@@ -47,7 +49,10 @@ Track current updates and next steps here in this section.
 - Tempo is not stored in snippets. The user will choose the tempo, default 72 bpm.
 - Notation rendering: VexFlow (MIT), drawing SVG. Pinned to VexFlow 5.12.0, stored as lib/vexflow-5.12.0-bravura.js (the build with only the Bravura music font and Academico text font embedded), loaded with a plain script tag, not a CDN, so the site has no external runtime dependency. License files sit next to it in lib/.
 - VexFlow 5 draws music symbols as SVG text in the Bravura font, so the page must wait for fonts (await document.fonts.ready) before the first render.
-- scripts/render-music.js exposes renderMusic(snippet), which returns an <svg> element. The SVG has a viewBox (scales with CSS) and uses currentColor (follows the CSS color).
+- Our scripts are ES modules that each export a single function, loaded with <script type="module"> and import, so nothing else leaks into the global namespace. VexFlow is the exception: its build defines one VexFlow global, so it is loaded with a plain script tag before the modules. Modules need http (Live Server locally, GitHub Pages when deployed), not file://.
+- scripts/render-music.js exports renderMusic(snippet), which returns an <svg> element. The SVG has a viewBox (scales with CSS) and uses currentColor (follows the CSS color).
 - Accidentals: VexFlow's Accidental.applyAccidentals, called once per measure. It skips accidentals covered by the key signature, shows one when a note differs from the key signature or from an earlier note on the same staff position (letter + octave) in that measure, and so resets at each barline.
 - Transposition (later) happens on the snippet JSON before rendering, so the renderer only ever sees the final key and pitches.
 - Audio playback: our own Web Audio code (no audio library), scheduling notes from the snippet durations at the chosen tempo. May be revisited later.
+- scripts/play-music-synthesized.js exports playMusic(snippet, tempo, instrument), returning { done (Promise), stop(), duration }. Instrument is "violin" (default), "viola" or "cello": a synthesized sound (sawtooth wave, bow envelope, delayed vibrato, body-resonance filters, light reverb), not recorded samples. Pitches play as written whatever the instrument: for viola or cello, the page will transpose snippets (e.g. an octave down for cello) before passing them to playMusic or renderMusic. A play-music-recorded.js using recorded samples, with the same playMusic interface, may be added later.
+- Tempo is beats per minute where the beat is a quarter note in 4/4 and 3/4 and a dotted quarter in 6/8.

@@ -4,12 +4,19 @@
  * Renders a Call and Response music snippet (the JSON format stored in
  * music-snippets/) as standard music notation, using VexFlow.
  *
+ * This is an ES module that exports a single function, renderMusic. Everything
+ * else in this file is private to it.
+ *
  * Requirements:
- * - lib/vexflow-5.12.0-bravura.js must be loaded first (it defines the VexFlow global).
+ * - lib/vexflow-5.12.0-bravura.js must be loaded first with a plain <script>
+ *   tag. It defines the VexFlow global used here.
  * - VexFlow draws music symbols with its bundled Bravura font, so wait for the
- *   fonts to finish loading before the first call, e.g.
- *       await document.fonts.ready;
- *       const svg = renderMusic(snippet);
+ *   fonts to finish loading before the first call.
+ *
+ * Usage, from a <script type="module">:
+ *     import { renderMusic } from "./scripts/render-music.js";
+ *     await document.fonts.ready;
+ *     const svg = renderMusic(snippet);
  *
  * The returned SVG uses currentColor, so it takes the CSS "color" of whatever
  * element it is placed in. It has a viewBox, so CSS like
@@ -97,7 +104,7 @@ function buildNotes(measure) {
  *         "measures": [ [ { "p": "A4", "d": "quarter" }, ... ], ... ]
  *     }
  */
-function renderMusic(snippet) {
+export function renderMusic(snippet) {
     const keySignature = toVexFlowKey(snippet.key);
     const timeSignature = snippet.timeSignature;
     const [numBeats, beatValue] = timeSignature.split("/").map(Number);
