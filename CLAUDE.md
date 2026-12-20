@@ -26,10 +26,10 @@ Track current updates and next steps here in this section.
 
 - initial project skeleton created
 - first 24 sample snippets created in music-snippets (one per combination of major/minor, chromatic, time signature and 1 or 2 bars)
+- VexFlow 5.12.0 added to lib/, and scripts/render-music.js renders a snippet to SVG (tested on 5 snippets)
 
 ### Next steps
 
-- download a pinned VexFlow release into lib/
 - build the page: load index.json, pick a snippet, play it and render notation
 - generate more snippets (target 1000 - 2000)
 
@@ -45,7 +45,9 @@ Track current updates and next steps here in this section.
 - Minor snippets use natural minor. A C# that leads straight into a D counts as part of the key (not chromatic). Any other accidental makes the snippet chromatic.
 - Rests are allowed.
 - Tempo is not stored in snippets. The user will choose the tempo, default 72 bpm.
-- Notation rendering: VexFlow (MIT), drawing SVG. Use a pinned release downloaded into the repo (e.g. lib/vexflow.js) and loaded with a plain script tag, not a CDN, so the site has no external runtime dependency. The SVG scales to its container and is styled with the site's CSS.
-- Our own code decides which accidentals to display (VexFlow draws only what it is told): skip accidentals covered by the key signature, show one when a note differs from the key signature or from an earlier note on the same staff position in that measure, and reset at each barline.
+- Notation rendering: VexFlow (MIT), drawing SVG. Pinned to VexFlow 5.12.0, stored as lib/vexflow-5.12.0-bravura.js (the build with only the Bravura music font and Academico text font embedded), loaded with a plain script tag, not a CDN, so the site has no external runtime dependency. License files sit next to it in lib/.
+- VexFlow 5 draws music symbols as SVG text in the Bravura font, so the page must wait for fonts (await document.fonts.ready) before the first render.
+- scripts/render-music.js exposes renderMusic(snippet), which returns an <svg> element. The SVG has a viewBox (scales with CSS) and uses currentColor (follows the CSS color).
+- Accidentals: VexFlow's Accidental.applyAccidentals, called once per measure. It skips accidentals covered by the key signature, shows one when a note differs from the key signature or from an earlier note on the same staff position (letter + octave) in that measure, and so resets at each barline.
 - Transposition (later) happens on the snippet JSON before rendering, so the renderer only ever sees the final key and pitches.
 - Audio playback: our own Web Audio code (no audio library), scheduling notes from the snippet durations at the chosen tempo. May be revisited later.
