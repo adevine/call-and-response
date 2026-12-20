@@ -5,38 +5,48 @@ them to that folder's index.json (creating it if needed). Snippets follow the
 format described in CLAUDE.md.
 
 How a snippet is made:
-  1. Rhythm: the measure is built from beat-aligned rhythm cells (see
+  1. Rhythm: each measure is built from beat-aligned rhythm cells (see
      HALF_MEASURE_CELLS and WHOLE_MEASURE_CELLS), so notes sit sensibly on the
-     beat. About 1 in 5 snippets turns one note (never the first or last) into
-     a rest.
+     beat. In 2 measure snippets, the second measure sometimes repeats the
+     first one's rhythm (see REPEAT_RHYTHM_CHANCE). About 1 in 5 snippets turns
+     one note (never the first or last) into a rest.
   2. Melody: a starting note, then melodic figures strung together (scale runs,
      arpeggios, neighbor notes, leaps with a step back, repeated notes, turns
      and skips; see FIGURES). Moves are counted in scale steps, so every note is
-     in the key.
+     in the key. Each figure goes up or down at random, but more often back
+     toward the starting note the further the melody has wandered from it
+     (see PULL_TOWARD_START). When the rhythm repeats, the second measure sometimes repeats
+     the first one's melody too, moved up or down: a sequence (see
+     SEQUENCE_CHANCE).
   3. Checks: every note stays within the violin's first position (G3 to B5),
      the whole snippet spans at most 17 semitones (so it can be transposed into
      every key without leaving first position), there are no tritone or seventh
      leaps, a leap of a 5th or more is followed by a step back, no note is
-     played more than 3 times in a row, and there are no back and forth
-     wobbles longer than 4 notes (e.g. E D E D E).
+     played more than 3 times in a row, there are no back and forth wobbles
+     longer than 4 notes (e.g. E D E D E), and no measure exactly repeats the
+     one before.
   4. Variety: a large pool of different candidates is made, then snippets are
-     picked one at a time, each time choosing the candidate whose rhythm, rest
-     (or none), figures, starting note and register have been used least so
-     far, for how common they should be. Two snippets never share both
+     picked one at a time, each time choosing the candidate whose motion
+     (stepwise, mixed or leapy), rhythm (of each measure), repeated rhythm and
+     sequence (or not), rest (or none), figures, starting note and register
+     have been used least so far, for how common they should be. Motion is
+     measured against the melodies as first made, before any were rejected,
+     as the range rules reject more leapy melodies than stepwise ones. Two snippets never share both
      rhythm and melodic shape (the same moves in scale steps), including the
      snippets already in music-snippets/.
 
 Only the settings needed so far are supported: major, not chromatic, 4/4,
-1 measure. Other settings can be added to SCALES, TIME_SIGNATURES, etc.
+1 or 2 measures. Other settings can be added to SCALES, the rhythm cells, etc.
 
 Requires Python 3; no other packages. Run by hand, never as a build step.
 
 Usage, from the project folder:
-    python3 tools/generate-snippets.py --count 100
-    python3 tools/generate-snippets.py --count 20 --out scratch/sample-snippets --seed 1
+    python3 tools/generate-snippets.py --count 100 --bars 2
+    python3 tools/generate-snippets.py --count 20 --bars 2 --out scratch/sample-snippets --seed 1
 
 Options:
     --count N    number of snippets to make (required)
+    --bars N     number of measures in each snippet, 1 or 2 (default 1)
     --out DIR    folder to write to (default music-snippets)
     --seed N     random seed, to make the same snippets again (default: random,
                  and the seed used is printed)
@@ -100,6 +110,13 @@ WHOLE_MEASURE_CELLS = [
 REST_CHANCE = 0.2
 REST_DURATIONS = (1, 2, 4)
 
+# in 2 measure snippets: how often the second measure repeats the first one's
+# rhythm, and how often (of those) it repeats the melody too, moved up or down
+# by one of SEQUENCE_SHIFTS scale steps (a sequence). Sequences have no rests.
+REPEAT_RHYTHM_CHANCE = 0.3
+SEQUENCE_CHANCE = 0.4
+SEQUENCE_SHIFTS = (-2, -1, 1, 2)
+
 
 # Melodic figures: each returns a list of moves in scale steps (+1 is the next
 # note of the scale up, -2 is a third down, 0 repeats the note). direction is
@@ -147,8 +164,22 @@ FIGURES = [
     ("skip", skip, 3),
 ]
 
+# how strongly melodies are pulled back toward their starting note: the chance
+# of a figure going up is 0.5, less PULL_TOWARD_START for each scale step the
+# melody is above its starting note (or plus, below it), kept between
+# MIN_DIRECTION_CHANCE and 1 - MIN_DIRECTION_CHANCE. Without it, longer
+# melodies wander out of range, and the leapy ones are rejected most.
+PULL_TOWARD_START = 0.1
+MIN_DIRECTION_CHANCE = 0.15
+
+# a melody's motion is "stepwise" if at least this share of its moves are
+# steps, "mixed" if at least MIXED_MOTION_STEPS are, otherwise "leapy"
+STEPWISE_MOTION_STEPS = 0.75
+MIXED_MOTION_STEPS = 0.5
+
 # how much each feature counts when picking for variety (see pick_varied())
-VARIETY_WEIGHTS = {"rhythm": 3, "rest": 2, "figures": 2, "start": 1, "register": 1}
+VARIETY_WEIGHTS = {"motion": 3, "rhythm": 3, "rhythm2": 3, "repeated": 1, "sequence": 1,
+                   "rest": 2, "figures": 2, "start": 1, "register": 1}
 
 # ── Pitches ──────────────────────────────────────────────────────────────
 
@@ -198,10 +229,21 @@ def melody_moves(rng, count):
     while len(moves) < count:
         name = rng.choices(names, weights)[0]
         figure = next(function for figure_name, function, _ in FIGURES if figure_name == name)
-        moves += figure(rng, rng.choice([1, -1]))
+        # more often back toward the starting note, the further away the melody is
+        up_chance = 0.5 - PULL_TOWARD_START * sum(moves)
+        up_chance = min(1 - MIN_DIRECTION_CHANCE, max(MIN_DIRECTION_CHANCE, up_chance))
+        moves += figure(rng, 1 if rng.random() < up_chance else -1)
         used.append(name)
     # a figure cut short at the end of the measure still counts, as it was heard in part
     return moves[:count], used
+
+
+def motion(moves):
+    """Whether a melody is "stepwise", "mixed" or "leapy" (see STEPWISE_MOTION_STEPS)."""
+    steps = sum(1 for move in moves if abs(move) == 1) / max(1, len(moves))
+    if steps >= STEPWISE_MOTION_STEPS:
+        return "stepwise"
+    return "mixed" if steps >= MIXED_MOTION_STEPS else "leapy"
 
 
 def check_melody(scale, start, moves):
@@ -241,11 +283,26 @@ def check_melody(scale, start, moves):
 
 # ── Making snippets ──────────────────────────────────────────────────────
 
-def make_candidate(rng, key, rhythms):
+def make_candidate(rng, key, rhythms, bars, motion_counts):
     """One random snippet that follows the rules, as a dictionary of its notes
-    and features, or None if this attempt broke a rule."""
-    durations = rng.choices([r for r, _ in rhythms], [w for _, w in rhythms])[0]
-    if rng.random() < REST_CHANCE:
+    and features, or None if this attempt broke a rule. Adds the motion of
+    every melody made, rejected or not, to motion_counts."""
+    def random_rhythm():
+        return rng.choices([r for r, _ in rhythms], [w for _, w in rhythms])[0]
+
+    # the rhythm of each measure
+    bar_rhythms = [random_rhythm()]
+    repeated = False
+    for _ in range(1, bars):
+        if rng.random() < REPEAT_RHYTHM_CHANCE:
+            bar_rhythms.append(bar_rhythms[-1])
+            repeated = True
+        else:
+            bar_rhythms.append(random_rhythm())
+    sequence = bars == 2 and repeated and rng.random() < SEQUENCE_CHANCE
+
+    durations = tuple(d for rhythm in bar_rhythms for d in rhythm)
+    if not sequence and rng.random() < REST_CHANCE:
         events = add_rest(rng, durations)
         if events is None:
             return None
@@ -253,21 +310,42 @@ def make_candidate(rng, key, rhythms):
         events = [(duration, False) for duration in durations]
 
     note_count = sum(1 for _, is_rest in events if not is_rest)
-    moves, figures = melody_moves(rng, note_count - 1)
+    if sequence:
+        # the first measure's moves, a move to the second measure's first note
+        # (the first measure's first note, shifted), then the same moves again
+        first_moves, figures = melody_moves(rng, len(bar_rhythms[0]) - 1)
+        shift = rng.choice(SEQUENCE_SHIFTS)
+        moves = first_moves + [shift - sum(first_moves)] + first_moves
+    else:
+        moves, figures = melody_moves(rng, note_count - 1)
+    motion_counts[motion(moves)] += 1
     scale = SCALES[key]
     start = rng.choice(START_NOTES)
     notes = check_melody(scale, start, moves)
     if notes is None:
         return None
 
+    # the notes and rests, split into measures
     pitches = iter(scale[note] for note in notes)
-    measure = [{"p": "rest" if is_rest else next(pitches), "d": DURATION_NAMES[duration]}
-               for duration, is_rest in events]
+    all_notes = [{"p": "rest" if is_rest else next(pitches), "d": DURATION_NAMES[duration]}
+                 for duration, is_rest in events]
+    measures = []
+    for rhythm in bar_rhythms:
+        measures.append(all_notes[:len(rhythm)])
+        all_notes = all_notes[len(rhythm):]
+    # a measure that exactly repeats the one before is too easy to play back
+    if any(measures[i] == measures[i - 1] for i in range(1, len(measures))):
+        return None
+
     average = sum(notes) / len(notes)
     return {
-        "measure": measure,
+        "measures": measures,
         "shape": (tuple(events), tuple(moves)),
-        "rhythm": durations,
+        "rhythm": bar_rhythms[0],
+        "rhythm2": bar_rhythms[1] if bars > 1 else None,
+        "repeated": repeated,
+        "sequence": sequence,
+        "motion": motion(moves),
         "rest": any(is_rest for _, is_rest in events),
         "figures": frozenset(figures),
         "start": scale[start],
@@ -379,16 +457,20 @@ def print_summary(picked):
         for value, n in counter.most_common():
             print("  %3d  %s" % (n, value))
 
-    def rhythm_name(candidate):
-        return " ".join(("rest-" if n["p"] == "rest" else "") + n["d"] for n in candidate["measure"])
+    def rhythm_name(measure):
+        return " ".join(("rest-" if n["p"] == "rest" else "") + n["d"] for n in measure)
 
-    show("Rhythms", collections.Counter(rhythm_name(c) for c in picked))
+    show("Measure rhythms (every measure)", collections.Counter(rhythm_name(m) for c in picked for m in c["measures"]))
     show("Figures (snippets using each)", collections.Counter(f for c in picked for f in c["figures"]))
     show("Number of notes", collections.Counter(c["notes"] for c in picked))
     show("Starting notes", collections.Counter(c["start"] for c in picked))
-    show("Last notes", collections.Counter([n["p"] for n in c["measure"] if n["p"] != "rest"][-1] for c in picked))
+    show("Last notes", collections.Counter([n["p"] for n in c["measures"][-1] if n["p"] != "rest"][-1] for c in picked))
     show("Register", collections.Counter(c["register"] for c in picked))
+    show("Motion", collections.Counter(c["motion"] for c in picked))
     print("\nWith a rest: %d of %d" % (sum(1 for c in picked if c["rest"]), len(picked)))
+    if picked[0]["rhythm2"] is not None:
+        print("Second measure repeats the first one's rhythm: %d of %d" % (sum(1 for c in picked if c["repeated"]), len(picked)))
+        print("Sequences: %d of %d" % (sum(1 for c in picked if c["sequence"]), len(picked)))
 
 
 def main():
@@ -396,10 +478,11 @@ def main():
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--out", default=SNIPPETS_DIR)
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--bars", type=int, choices=[1, 2], default=1)
     args = parser.parse_args()
 
-    # the only settings supported so far
-    key, chromatic, time_signature, bars = "D major", False, "4/4", 1
+    # the only settings supported so far (except bars)
+    key, chromatic, time_signature, bars = "D major", False, "4/4", args.bars
 
     seed = args.seed if args.seed is not None else random.randrange(1000000)
     rng = random.Random(seed)
@@ -412,17 +495,24 @@ def main():
 
     # a pool of different candidates, much larger than needed, to pick a varied set from
     rhythms = all_rhythms()
+    motion_counts = collections.Counter()
     pool = {}
     attempts = 0
     while len(pool) < args.count * 30 and attempts < args.count * 3000:
         attempts += 1
-        candidate = make_candidate(rng, key, rhythms)
+        candidate = make_candidate(rng, key, rhythms, bars, motion_counts)
         if candidate and candidate["shape"] not in used_shapes:
             pool[candidate["shape"]] = candidate
     total_weight = sum(weight for _, weight in rhythms)
+    rhythm_shares = {durations: weight / total_weight for durations, weight in rhythms}
     intended = {
-        "rhythm": {durations: weight / total_weight for durations, weight in rhythms},
+        "rhythm": rhythm_shares,
+        "rhythm2": rhythm_shares if bars > 1 else {None: 1},
+        "repeated": {True: REPEAT_RHYTHM_CHANCE, False: 1 - REPEAT_RHYTHM_CHANCE} if bars > 1 else {False: 1},
+        "sequence": {True: REPEAT_RHYTHM_CHANCE * SEQUENCE_CHANCE, False: 1 - REPEAT_RHYTHM_CHANCE * SEQUENCE_CHANCE}
+                    if bars == 2 else {False: 1},
         "rest": {True: REST_CHANCE, False: 1 - REST_CHANCE},
+        "motion": {value: n / sum(motion_counts.values()) for value, n in motion_counts.items()},
     }
     picked = pick_varied(rng, pool.values(), args.count, intended)
     if len(picked) < args.count:
@@ -441,7 +531,7 @@ def main():
         name = "%06d.json" % next_number
         next_number += 1
         snippet = {"key": key, "chromatic": chromatic, "timeSignature": time_signature,
-                   "measures": [candidate["measure"]]}
+                   "measures": candidate["measures"]}
         with open(os.path.join(args.out, name), "w") as f:
             f.write(snippet_text(snippet))
         entries.append({"file": name, "majorKey": key.endswith("major"), "chromatic": chromatic,

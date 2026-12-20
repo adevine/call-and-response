@@ -1,0 +1,20 @@
+{
+    "key": "D major",
+    "chromatic": false,
+    "timeSignature": "4/4",
+    "measures": [
+        [
+            { "p": "B4", "d": "quarter" },
+            { "p": "D5", "d": "eighth" },
+            { "p": "F#5", "d": "eighth" },
+            { "p": "E5", "d": "quarter" },
+            { "p": "F#5", "d": "quarter" }
+        ],
+        [
+            { "p": "A5", "d": "dotted-quarter" },
+            { "p": "G5", "d": "eighth" },
+            { "p": "F#5", "d": "quarter" },
+            { "p": "A5", "d": "quarter" }
+        ]
+    ]
+}

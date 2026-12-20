@@ -36,10 +36,14 @@ Track current updates and next steps here in this section.
 ### Done (2026-12-20)
 
 - tools/generate-snippets.py snippet generator, and 100 generated snippets (000025 - 000124): D major, not chromatic, 4/4, 1 measure
+- generator supports 2 measures (--bars 2), and 100 generated snippets (000125 - 000224): D major, not chromatic, 4/4, 2 measures
 
 ### Next steps
 
-- generate more snippets (target 1000 - 2000): add the other settings (minor, chromatic, 3/4, 6/8, 2 measures) to the generator, reviewing a sample of 20 before each full batch
+- generate more snippets, one group at a time, reviewing a sample of 20 before each full batch (the user's plan, 2026-12-20; all major):
+    - chromatic, 4/4: 1 measure 25, 2 measures 25
+    - not chromatic, 3/4: 1 measure 50, 2 measures 50; chromatic, 3/4: 1 measure 15, 2 measures 15
+    - not chromatic, 6/8: 1 measure 40, 2 measures 40; chromatic, 6/8: 1 measure 12, 2 measures 12
 - viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
 
 ### Decisions
@@ -78,6 +82,7 @@ Track current updates and next steps here in this section.
 - Page settings are not saved (2026-12-19): the page starts at DEFAULTS on every load. If saving is added back, prefix localStorage names (e.g. "callAndResponse.key"), because the sister projects share the www.alexdevine.com origin and Violin Tuner already uses "instrument" and "key".
 - The page script is an inline ES module in index.html, so controls use addEventListener rather than onclick attributes.
 - Snippets are made by tools/generate-snippets.py (plain Python, run by hand), its docstring describes the rules. Rhythms come from beat-aligned cells with weights; melodies from weighted figures (scale runs, arpeggios, neighbors, leaps with a step back, repeated notes, turns, skips) moving in scale steps; a varied set is then picked from a large pool. Each new combination gets a 20-snippet sample, reviewed with scratch/review-snippets.html (git-ignored), before the full batch.
-- Generator rules agreed so far: freer melodies (any ending note, leaps on any scale note) but no tritone or 7th leaps; a leap of a 5th or more steps back; at most 3 of the same note in a row; no back and forth wobbles longer than 4 notes; rests in about 1 in 5 snippets, never first or last; about 1 in 6 rhythms fill the whole measure; span at most 17 semitones (fits every key after transposing); no two snippets share both rhythm and melodic shape.
-- The bias toward stepwise motion (about 60% steps, 20% thirds, 13% larger leaps, 7% repeated notes over 100 snippets) is intended: realistic and good for beginners. Judge the mix over 100 or more snippets, not a 20-snippet sample, which leans toward the most common figures.
-- The variety picker measures rhythms (and rests) against their intended weights, not their share of the pool: rhythms with few notes have few distinct melodies, so they are rare in the pool and were being left out (the first 100 had no dotted halves).
+- Generator rules agreed so far: freer melodies (any ending note, leaps on any scale note) but no tritone or 7th leaps; a leap of a 5th or more steps back; at most 3 of the same note in a row; no back and forth wobbles longer than 4 notes; rests in about 1 in 5 snippets, never first or last (a rest may end measure 1 or start measure 2); about 1 in 6 rhythms fill the whole measure; in 2 measure snippets, measure 2 repeats measure 1's rhythm 30% of the time, and about 12% of snippets are sequences (measure 1's melody repeated a step or third up or down, no rests); no measure exactly repeats the one before; span at most 17 semitones (fits every key after transposing); no two snippets share both rhythm and melodic shape.
+- The bias toward stepwise motion (about 60% steps, 20% thirds, 13% larger leaps, 7% repeated notes over 100 one-measure snippets; about 66% steps for two measures) is intended: realistic and good for beginners. Judge the mix over 100 or more snippets, not a 20-snippet sample, which leans toward the most common figures.
+- The variety picker measures rhythms (and rests) against their intended weights, not their share of the pool: rhythms with few notes have few distinct melodies, so they are rare in the pool and were being left out (the first 100 had no dotted halves). Sequences are measured the same way.
+- Longer melodies drift out of range, and the range rules reject leapy ones most (the first 2 measure draft was 74% steps). So figures are pulled back toward the starting note (PULL_TOWARD_START), and the picker balances each melody's motion (stepwise, mixed or leapy) against the melodies as first made, before rejection.
