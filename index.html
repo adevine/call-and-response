@@ -4,7 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Call and Response Practice Utility</title>
+    <link rel="icon" type="image/png" href="images/icon-192.png">
+    <!-- installing as an app: the manifest describes the app, and service-worker.js (registered near the end of the
+         script) lets it work offline. iPhones and iPads use the apple- icon instead of the manifest's, and the
+         apple- title (the same as the manifest's short name) as the name under the icon. -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="Echo Practice">
     <meta name="theme-color" content="#4caf50">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
     <style>
         /* ── Colors used throughout the page (the same as Practice Roulette and Violin Tuner) ── */
         :root {
@@ -761,6 +768,11 @@
         selectBars(DEFAULTS.bars);
         selectShowMusic(DEFAULTS.showMusic);
         selectTempo(DEFAULTS.tempo);
+
+        // lets the page be installed as an app and work offline (see service-worker.js)
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("service-worker.js");
+        }
 
         // load the list of snippets, then pick the first one ahead of time
         newBtn.disabled = true;

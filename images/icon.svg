@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+    <!-- the app icon: two speech bubbles holding the same three notes. The upper left one is the music that is
+         played (the call, in navy), and the lower right one is the student playing it back (the response, in the
+         green of the page header). Everything is kept within the central circle of radius 205 (80% of the width),
+         as some systems crop icons to a circle or rounded shape. -->
+
+    <!-- background: cream, slightly lighter in the middle, and navy line art, matching the Practice Roulette and
+         Violin Tuner icons -->
+    <defs>
+        <radialGradient id="background" cx="50%" cy="50%" r="70%">
+            <stop offset="0" stop-color="#e2dac8"/>
+            <stop offset="1" stop-color="#cbc5b5"/>
+        </radialGradient>
+    </defs>
+    <rect width="512" height="512" fill="url(#background)"/>
+
+    <!-- the two bubbles, each an oval with a tail. The second bubble is the first turned half way round the middle
+         of the icon. Each is drawn twice: first with a wide navy outline, then filled on top of that, which leaves
+         one outline around the oval and its tail together. -->
+    <g stroke="#061127" stroke-width="20" stroke-linejoin="round">
+        <ellipse cx="186" cy="180" rx="100" ry="72"/>
+        <path d="M 128 222 Q 124 256 98 276 Q 140 268 168 240 Z"/>
+        <ellipse cx="326" cy="332" rx="100" ry="72"/>
+        <path d="M 384 290 Q 388 256 414 236 Q 372 244 344 272 Z"/>
+    </g>
+    <g fill="#f4f0e6">
+        <ellipse cx="186" cy="180" rx="100" ry="72"/>
+        <path d="M 128 222 Q 124 256 98 276 Q 140 268 168 240 Z"/>
+        <ellipse cx="326" cy="332" rx="100" ry="72"/>
+        <path d="M 384 290 Q 388 256 414 236 Q 372 244 344 272 Z"/>
+    </g>
+
+    <!-- the call: three rising eighth notes, beamed together, a little larger than drawn here -->
+    <g fill="#061127" transform="translate(190 178) scale(1.15) translate(-190 -178)">
+        <ellipse cx="146" cy="214" rx="14" ry="10" transform="rotate(-20 146 214)"/>
+        <ellipse cx="186" cy="200" rx="14" ry="10" transform="rotate(-20 186 200)"/>
+        <ellipse cx="226" cy="186" rx="14" ry="10" transform="rotate(-20 226 186)"/>
+        <rect x="155" y="165" width="5" height="47"/>
+        <rect x="195" y="151" width="5" height="47"/>
+        <rect x="235" y="137" width="5" height="47"/>
+        <polygon points="155,164 240,135 240,148 155,177"/>
+    </g>
+
+    <!-- the response: the same notes, moved into the second bubble -->
+    <g fill="#4caf50" transform="translate(330 330) scale(1.15) translate(-190 -178)">
+        <ellipse cx="146" cy="214" rx="14" ry="10" transform="rotate(-20 146 214)"/>
+        <ellipse cx="186" cy="200" rx="14" ry="10" transform="rotate(-20 186 200)"/>
+        <ellipse cx="226" cy="186" rx="14" ry="10" transform="rotate(-20 226 186)"/>
+        <rect x="155" y="165" width="5" height="47"/>
+        <rect x="195" y="151" width="5" height="47"/>
+        <rect x="235" y="137" width="5" height="47"/>
+        <polygon points="155,164 240,135 240,148 155,177"/>
+    </g>
+</svg>
