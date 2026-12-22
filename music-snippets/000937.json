@@ -1,0 +1,11 @@
+{
+    "key": "D minor",
+    "chromatic": false,
+    "timeSignature": "4/4",
+    "measures": [
+        [
+            { "p": "A4", "d": "quarter" },
+            { "p": "F4", "d": "dotted-half" }
+        ]
+    ]
+}

@@ -20,13 +20,16 @@ How a snippet is made:
      toward the starting note the further the melody has wandered from it
      (see PULL_TOWARD_START). When the rhythm repeats, the second measure sometimes repeats
      the first one's melody too, moved up or down: a sequence (see
-     SEQUENCE_CHANCE).
+     SEQUENCE_CHANCE). Minor snippets (with --minor) use D natural minor, but
+     a C that steps straight up to D is often raised to C#, the leading tone,
+     which counts as part of the key (see LEADING_TONES).
   3. Accidentals (with --chromatic): 1 or 2 notes (1 to 3 in 2 measures) of
      the melody are turned into chromatic notes, each resolving by a half step
      to the next note (sharps up, flats and naturals down): a passing tone
      (G G# A, C# C B), a lower neighbor (A G# A), or an approach from another
      step or a leap (D C B, E G# A). The kinds and notes are weighted (see
-     CHROMATIC_KINDS and CHROMATIC_NOTE_WEIGHTS), favoring G#, C, D# and A#.
+     CHROMATIC_KINDS and CHROMATIC_NOTE_WEIGHTS), favoring G#, C, D# and A#
+     in major, and G#, B natural, F# and Eb in minor.
   4. Checks: every note stays within the violin's first position (G3 to B5),
      the whole snippet spans at most 17 semitones (so it can be transposed into
      every key without leaving first position), there are no tritone or seventh
@@ -47,8 +50,8 @@ How a snippet is made:
      shape (the same moves in scale steps from a different starting note),
      counting the snippets already in music-snippets/.
 
-Only the settings needed so far are supported: major, 4/4, 3/4 or 6/8, 1 or 2
-measures, with or without accidentals. Other settings can be added to
+Only the settings needed so far are supported: D major or D minor, 4/4, 3/4
+or 6/8, 1 or 2 measures, with or without accidentals. Other settings can be added to
 SCALES, the rhythm cells, etc.
 
 Requires Python 3; no other packages. Run by hand, never as a build step.
@@ -59,12 +62,14 @@ Usage, from the project folder:
     python3 tools/generate-snippets.py --count 25 --chromatic
     python3 tools/generate-snippets.py --count 50 --time 3/4
     python3 tools/generate-snippets.py --count 40 --time 6/8
+    python3 tools/generate-snippets.py --count 200 --minor
 
 Options:
     --count N    number of snippets to make (required)
     --time T     time signature, 4/4, 3/4 or 6/8 (default 4/4)
     --bars N     number of measures in each snippet, 1 or 2 (default 1)
     --chromatic  make snippets with accidentals (default: none)
+    --minor      make snippets in D minor (default: D major)
     --out DIR    folder to write to (default music-snippets)
     --seed N     random seed, to make the same snippets again (default: random,
                  and the seed used is printed)
@@ -87,7 +92,20 @@ SCALES = {
     "D major": ["G3", "A3", "B3", "C#4", "D4", "E4", "F#4",
                 "G4", "A4", "B4", "C#5", "D5", "E5", "F#5",
                 "G5", "A5", "B5"],
+    # natural minor (see LEADING_TONES for the raised 7th, C#)
+    "D minor": ["G3", "A3", "Bb3", "C4", "D4", "E4", "F4",
+                "G4", "A4", "Bb4", "C5", "D5", "E5", "F5",
+                "G5", "A5", "Bb5"],
 }
+
+# In minor, a 7th (C in D minor) that steps straight up to the tonic (D) is
+# often raised a half step (C#), the leading tone. It counts as part of the
+# key, not as an accidental. In LEADING_TONE_CHANCE of the snippets, every
+# such C is raised, unless the leap into it would then be augmented or
+# diminished (e.g. Bb to C#) or it follows another C (C C# D would sound like
+# an accidental). Going down (D C Bb) the 7th stays natural.
+LEADING_TONES = {"D minor": ("C", "D")}
+LEADING_TONE_CHANCE = 0.5
 
 # the widest a snippet may span, in semitones. 17 semitones or less fits every
 # key within first position after transposing (see transpose-music.js).
@@ -254,6 +272,11 @@ CHROMATIC_MAX_DURATION = 2
 # the notes that resolve up (sharps, and F or C natural going to F# or C#).
 CHROMATIC_NOTE_WEIGHTS = {
     "D major": {"G#": 25, "C": 20, "D#": 15, "A#": 12, "F": 8, "Bb": 8, "Eb": 5, "Ab": 3},
+    # D minor: G# (leading up to A, the 5th), B natural (from melodic minor),
+    # F# (the raised 3rd), Eb (falling to the tonic), D# and Ab. Odd spellings
+    # (Db, Gb, Cb) are left out, and so is C#, which is part of the key going
+    # up to D (see LEADING_TONES).
+    "D minor": {"G#": 25, "B": 20, "F#": 20, "Eb": 15, "D#": 12, "Ab": 8},
 }
 
 # how much each feature counts when picking for variety (see pick_varied())
@@ -493,6 +516,8 @@ def add_chromatic_notes(rng, key, pitches, events, first, count):
                 else:
                     kind = "approach"
                 name = re.sub(r"\d", "", chromatic)
+                if name not in note_weights:
+                    continue  # a note this key doesn't use as an accidental
                 if n > 0 or (kind, name) == first:
                     options.append((i, chromatic, (kind, name)))
         if not options:
@@ -503,6 +528,37 @@ def add_chromatic_notes(rng, key, pitches, events, first, count):
         altered.add(i)
         placed.append(pair)
     return placed
+
+
+def raise_leading_tones(rng, key, pitches, events):
+    """In minor, in LEADING_TONE_CHANCE of snippets, raises every 7th that
+    steps straight up (no rest between) to the tonic, e.g. C D becomes C# D
+    (pitches is changed in place), unless the leap into it would then not be
+    one of ALLOWED_INTERVALS, or the note before is also a 7th (C C# D). Returns whether any note was raised."""
+    if key not in LEADING_TONES or rng.random() >= LEADING_TONE_CHANCE:
+        return False
+    seventh, tonic = LEADING_TONES[key]
+    note_events = [i for i, (_, is_rest) in enumerate(events) if not is_rest]
+    raised = False
+    for i in range(len(pitches) - 1):
+        letter, alteration, octave = split_pitch(pitches[i])
+        if letter != seventh or alteration != key_alterations(key)[seventh]:
+            continue
+        if note_events[i + 1] != note_events[i] + 1:
+            continue  # a rest between
+        if letter_position(pitches[i + 1]) != letter_position(pitches[i]) + 1:
+            continue  # not a step up to the tonic
+        candidate = seventh + ACCIDENTALS[alteration + 1] + str(octave)
+        if i > 0 and split_pitch(pitches[i - 1])[0] == seventh:
+            continue  # C C# D would sound like an accidental, not the key
+        if i > 0:
+            letters = abs(letter_position(candidate) - letter_position(pitches[i - 1]))
+            semitones = abs(midi_number(candidate) - midi_number(pitches[i - 1]))
+            if semitones not in ALLOWED_INTERVALS.get(letters, ()):
+                continue
+        pitches[i] = candidate
+        raised = True
+    return raised
 
 
 def check_pitches(pitches):
@@ -594,6 +650,7 @@ def make_candidate(rng, key, chromatic, time_signature, rhythms, bars, made_coun
         return None
 
     pitches = [scale[note] for note in notes]
+    leading_tone = raise_leading_tones(rng, key, pitches, events)
     kinds = []
     if chromatic:
         counts = CHROMATIC_COUNTS[bars]
@@ -625,13 +682,13 @@ def make_candidate(rng, key, chromatic, time_signature, rhythms, bars, made_coun
         "key": key,
         "measures": measures,
         "shape": shape_of(events, pitch_list, key),
-        "start": letter_position(pitch_list[0]),
         "rhythm": bar_rhythms[0],
         "rhythm2": bar_rhythms[1] if bars > 1 else None,
         "repeated": repeated,
         "sequence": sequence,
         "motion": motion(moves),
         "rest": any(is_rest for _, is_rest in events),
+        "leading tone": leading_tone,
         "accidentals": len(kinds),
         "chromatic": tuple(sorted(kinds)),
         "figures": frozenset(figures),
@@ -653,7 +710,7 @@ def snippet_shape(snippet):
             events.append((duration, note["p"] == "rest"))
             if note["p"] != "rest":
                 pitches.append(note["p"])
-    return shape_of(events, pitches, snippet["key"]), letter_position(pitches[0])
+    return shape_of(events, pitches, snippet["key"]), pitches[0]
 
 
 def pick_varied(rng, candidates, count, intended, shape_counts):
@@ -776,6 +833,8 @@ def print_summary(picked):
         show("Chromatic notes", collections.Counter(
             re.sub(r"\d", "", n["p"]) for c in picked for m in c["measures"] for n in m
             if n["p"] != "rest" and split_pitch(n["p"])[1] != alterations[split_pitch(n["p"])[0]]))
+    if any(c["key"] in LEADING_TONES for c in picked):
+        print("\nWith a raised leading tone: %d of %d" % (sum(1 for c in picked if c["leading tone"]), len(picked)))
     print("\nWith a rest: %d of %d" % (sum(1 for c in picked if c["rest"]), len(picked)))
     if picked[0]["rhythm2"] is not None:
         print("Second measure repeats the first one's rhythm: %d of %d" % (sum(1 for c in picked if c["repeated"]), len(picked)))
@@ -790,10 +849,12 @@ def main():
     parser.add_argument("--time", choices=["4/4", "3/4", "6/8"], default="4/4")
     parser.add_argument("--bars", type=int, choices=[1, 2], default=1)
     parser.add_argument("--chromatic", action="store_true")
+    parser.add_argument("--minor", action="store_true")
     args = parser.parse_args()
 
     # the only key supported so far
-    key, chromatic, time_signature, bars = "D major", args.chromatic, args.time, args.bars
+    key = "D minor" if args.minor else "D major"
+    chromatic, time_signature, bars = args.chromatic, args.time, args.bars
 
     seed = args.seed if args.seed is not None else random.randrange(1000000)
     rng = random.Random(seed)
