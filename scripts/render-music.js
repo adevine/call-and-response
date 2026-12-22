@@ -94,6 +94,57 @@ function buildNotes(measure) {
 }
 
 /*
+ * Splits a snippet pitch such as "F#4" into its staff position ("F4", the
+ * letter and octave) and its accidental as a VexFlow type ("#", "b", "##",
+ * "bb", or "n" for none).
+ */
+function splitPitch(pitch) {
+    const match = /^([A-G])(##|#|bb|b)?(\d)$/.exec(pitch);
+    return { position: match[1] + match[3], accidental: match[2] || "n" };
+}
+
+/*
+ * Adds courtesy accidentals, in parentheses, to a measure (after
+ * applyAccidentals has added the required ones). The barline cancels an
+ * accidental, so e.g. a C natural near the end of one measure followed by a
+ * C# at the start of the next needs no sharp in D major, but players expect
+ * a reminder. The first note on each staff position (letter + octave) that
+ * shows no accidental gets one if the previous measure last had that
+ * position with a different accidental. A note showing no accidental is
+ * always the key signature's version, so the key signature itself is not
+ * needed here.
+ *
+ * previousMeasure, measure: the snippet's notes for the two measures
+ * notes: the VexFlow notes for measure, in the same order
+ */
+function addCourtesyAccidentals(previousMeasure, measure, notes) {
+    // the accidental each staff position last had in the previous measure
+    const previous = {};
+    previousMeasure.forEach(function (note) {
+        if (note.p !== "rest") {
+            const pitch = splitPitch(note.p);
+            previous[pitch.position] = pitch.accidental;
+        }
+    });
+
+    const seen = {};
+    measure.forEach(function (note, i) {
+        if (note.p === "rest") {
+            return;
+        }
+        const pitch = splitPitch(note.p);
+        if (seen[pitch.position]) {
+            return; // only the first note on each staff position needs a reminder
+        }
+        seen[pitch.position] = true;
+        const showsAccidental = notes[i].getModifiersByType("Accidental").length > 0;
+        if (!showsAccidental && pitch.position in previous && previous[pitch.position] !== pitch.accidental) {
+            notes[i].addModifier(new VexFlow.Accidental(pitch.accidental).setAsCautionary(), 0);
+        }
+    });
+}
+
+/*
  * Renders a snippet object and returns an <svg> element containing the music.
  *
  * snippet: an object in the music-snippets format, e.g.
@@ -111,7 +162,7 @@ export function renderMusic(snippet) {
     const beamGroups = VexFlow.Beam.getDefaultBeamGroups(timeSignature);
 
     // Build the notes, voice and beams for each measure.
-    const measures = snippet.measures.map(function (measure) {
+    const measures = snippet.measures.map(function (measure, index) {
         const notes = buildNotes(measure);
         const voice = new VexFlow.Voice({ numBeats: numBeats, beatValue: beatValue });
         voice.addTickables(notes);
@@ -120,6 +171,9 @@ export function renderMusic(snippet) {
         // in the same measure require them. Called once per measure so that
         // accidentals reset at each barline.
         VexFlow.Accidental.applyAccidentals([voice], keySignature);
+        if (index > 0) {
+            addCourtesyAccidentals(snippet.measures[index - 1], measure, notes);
+        }
 
         const beams = VexFlow.Beam.generateBeams(notes, { groups: beamGroups });
         return { notes: notes, voice: voice, beams: beams };

@@ -39,10 +39,14 @@ Track current updates and next steps here in this section.
 - generator supports 2 measures (--bars 2), and 100 generated snippets (000125 - 000224): D major, not chromatic, 4/4, 2 measures
 - generator supports accidentals (--chromatic), and 25 generated snippets (000225 - 000249): D major, chromatic, 4/4, 1 measure
 
+### Done (2026-12-21)
+
+- 25 generated snippets (000250 - 000274): D major, chromatic, 4/4, 2 measures
+- render-music.js prints courtesy accidentals (in parentheses) after the barline
+
 ### Next steps
 
 - generate more snippets, one group at a time, reviewing a sample of 20 before each full batch (the user's plan, 2026-12-20; all major):
-    - chromatic, 4/4: 2 measures 25
     - not chromatic, 3/4: 1 measure 50, 2 measures 50; chromatic, 3/4: 1 measure 15, 2 measures 15
     - not chromatic, 6/8: 1 measure 40, 2 measures 40; chromatic, 6/8: 1 measure 12, 2 measures 12
 - viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
@@ -64,6 +68,7 @@ Track current updates and next steps here in this section.
 - Our scripts are ES modules, loaded with <script type="module"> and import, so nothing leaks into the global namespace. A module may export several things, but only what other files need: nothing meant to be private. VexFlow is the exception: its build defines one VexFlow global, so it is loaded with a plain script tag before the modules. Modules need http (Live Server locally, GitHub Pages when deployed), not file://.
 - scripts/render-music.js exports renderMusic(snippet), which returns an <svg> element. The SVG has a viewBox (scales with CSS) and uses currentColor (follows the CSS color).
 - Accidentals: VexFlow's Accidental.applyAccidentals, called once per measure. It skips accidentals covered by the key signature, shows one when a note differs from the key signature or from an earlier note on the same staff position (letter + octave) in that measure, and so resets at each barline.
+- Courtesy accidentals (2026-12-21): after applyAccidentals, addCourtesyAccidentals() in render-music.js gives the first note on each staff position in a measure a cautionary accidental in parentheses (VexFlow setAsCautionary) when it shows none but the previous measure last had that position with a different accidental (e.g. C natural, barline, C# in D major shows (#)C#). A note showing no accidental is always the key signature's version, so no key signature lookup is needed.
 - Transposition (later) happens on the snippet JSON before rendering, so the renderer only ever sees the final key and pitches.
 - Audio playback: our own Web Audio code (no audio library), scheduling notes from the snippet durations at the chosen tempo. May be revisited later.
 - Playback files in scripts/:
@@ -86,6 +91,7 @@ Track current updates and next steps here in this section.
 - Generator rules agreed so far: freer melodies (any ending note, leaps on any scale note) but no tritone or 7th leaps; a leap of a 5th or more steps back; at most 3 of the same note in a row; no back and forth wobbles longer than 4 notes; rests in about 1 in 5 snippets, never first or last (a rest may end measure 1 or start measure 2); about 1 in 6 rhythms fill the whole measure; in 2 measure snippets, measure 2 repeats measure 1's rhythm 30% of the time, and about 12% of snippets are sequences (measure 1's melody repeated a step or third up or down, no rests); no measure exactly repeats the one before; span at most 17 semitones (fits every key after transposing); no two snippets share both rhythm and melodic shape.
 - The bias toward stepwise motion (about 60% steps, 20% thirds, 13% larger leaps, 7% repeated notes over 100 one-measure snippets; about 66% steps for two measures) is intended: realistic and good for beginners. Judge the mix over 100 or more snippets, not a 20-snippet sample, which leans toward the most common figures.
 - The variety picker measures rhythms (and rests) against their intended weights, not their share of the pool: rhythms with few notes have few distinct melodies, so they are rare in the pool and were being left out (the first 100 had no dotted halves). Sequences are measured the same way.
+- The back and forth wobble rule is checked twice: on the melody in the key (check_melody) and again on the final notes with accidentals (check_pitches), as accidentals can make a wobble (A G A F# A became A G# A G# A).
 - Accidental rules (agreed 2026-12-20): every chromatic note resolves by a half step to the next note (sharps up, flats and naturals down), with no rest between, and is never first or last, never longer than a quarter, and never next to another chromatic note. Kinds: passing (G G# A, C# C B) 45%, lower neighbor (A G# A) 35%, approach by another step or a leap (D C B, E G# A) 20%; no upper neighbors (A Bb A) and no chromatic runs for now. Spelling: sharps going up (D#, G#, A#, or F / C natural where a sharp would need E# or B#), flats or naturals going down (Eb, F, Ab, Bb, C). No augmented or diminished leaps. One measure snippets have 1 accidental (about 75%) or 2; two measure snippets will have 1 to 3.
 - Chromatic notes are weighted toward G# (CHROMATIC_NOTE_WEIGHTS): over 100 snippets about G# 30%, C 24%, D# 17%, A# 13%, F 8%, Bb 5%, Eb 2%, Ab 1%. Without weights F and C natural crowd out the rest, as each can resolve both up and down. The first accidental's kind and note are chosen before looking at the melody (melodies they don't fit are rejected), so the mix follows the weights; any further accidentals are chosen from what fits, weighted the same way, as requiring a chosen kind and note for every one almost never fits.
 - Longer melodies drift out of range, and the range rules reject leapy ones most (the first 2 measure draft was 74% steps). So figures are pulled back toward the starting note (PULL_TOWARD_START), and the picker balances each melody's motion (stepwise, mixed or leapy) against the melodies as first made, before rejection.

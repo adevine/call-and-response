@@ -432,16 +432,22 @@ def add_chromatic_notes(rng, key, pitches, events, first, count):
 
 def check_pitches(pitches):
     """Whether the actual notes (with any accidentals) follow the rules: within
-    G3 to B5 and MAX_SPAN_SEMITONES, only ALLOWED_INTERVALS, and a step back
-    the other way after a leap of a 5th or more."""
+    G3 to B5 and MAX_SPAN_SEMITONES, only ALLOWED_INTERVALS, a step back the
+    other way after a leap of a 5th or more, and no back and forth wobbles
+    longer than 4 notes. (check_melody() checks the melody before any
+    accidentals, which can make a wobble, e.g. A G A F# A becomes A G# A G# A.)"""
     numbers = [midi_number(pitch) for pitch in pitches]
     if min(numbers) < midi_number("G3") or max(numbers) > midi_number("B5"):
         return False
     if max(numbers) - min(numbers) > MAX_SPAN_SEMITONES:
         return False
+    reversals = 0
     for i in range(len(pitches) - 1):
         letters = abs(letter_position(pitches[i + 1]) - letter_position(pitches[i]))
         semitones = numbers[i + 1] - numbers[i]
+        reversals = reversals + 1 if i > 0 and semitones != 0 and semitones == numbers[i - 1] - numbers[i] else 0
+        if reversals > 2:
+            return False
         if abs(semitones) not in ALLOWED_INTERVALS.get(letters, ()):
             return False
         if letters >= 4 and i + 2 < len(pitches):
