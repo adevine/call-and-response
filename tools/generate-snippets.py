@@ -6,8 +6,8 @@ format described in CLAUDE.md.
 
 How a snippet is made:
   1. Rhythm: each measure is built from beat-aligned rhythm cells (see
-     HALF_MEASURE_CELLS and WHOLE_MEASURE_CELLS), so notes sit sensibly on the
-     beat. In 2 measure snippets, the second measure sometimes repeats the
+     HALF_MEASURE_CELLS and WHOLE_MEASURE_CELLS for 4/4, and the BEAT_CELLS_3_4
+     group for 3/4), so notes sit sensibly on the beat. In 2 measure snippets, the second measure sometimes repeats the
      first one's rhythm (see REPEAT_RHYTHM_CHANCE). About 1 in 5 snippets turns
      one note (never the first or last) into a rest.
   2. Melody: a starting note, then melodic figures strung together (scale runs,
@@ -39,12 +39,14 @@ How a snippet is made:
      been used least so far, for how common they should be. Motion and
      accidentals are measured against the melodies as first made, before any
      were rejected, as the rules reject some kinds more than others (e.g.
-     leapy melodies more than stepwise ones). Two snippets never share both
-     rhythm and melodic shape (the same moves in scale steps), including the
-     snippets already in music-snippets/.
+     leapy melodies more than stepwise ones). Two snippets are never the same
+     notes and rhythm, and at most MAX_PER_SHAPE share rhythm and melodic
+     shape (the same moves in scale steps from a different starting note),
+     counting the snippets already in music-snippets/.
 
-Only the settings needed so far are supported: major, 4/4, 1 or 2
-measures, with or without accidentals. Other settings can be added to SCALES, the rhythm cells, etc.
+Only the settings needed so far are supported: major, 4/4 or 3/4, 1 or 2
+measures, with or without accidentals. Other settings can be added to
+SCALES, the rhythm cells, etc.
 
 Requires Python 3; no other packages. Run by hand, never as a build step.
 
@@ -52,9 +54,11 @@ Usage, from the project folder:
     python3 tools/generate-snippets.py --count 100 --bars 2
     python3 tools/generate-snippets.py --count 20 --bars 2 --out scratch/sample-snippets --seed 1
     python3 tools/generate-snippets.py --count 25 --chromatic
+    python3 tools/generate-snippets.py --count 50 --time 3/4
 
 Options:
     --count N    number of snippets to make (required)
+    --time T     time signature, 4/4 or 3/4 (default 4/4)
     --bars N     number of measures in each snippet, 1 or 2 (default 1)
     --chromatic  make snippets with accidentals (default: none)
     --out DIR    folder to write to (default music-snippets)
@@ -91,7 +95,6 @@ START_NOTES = range(2, 14)
 
 # durations, counted in eighth notes
 DURATION_NAMES = {1: "eighth", 2: "quarter", 3: "dotted-quarter", 4: "half", 6: "dotted-half"}
-EIGHTHS_PER_MEASURE = {"4/4": 8}
 
 # Rhythm cells for half a 4/4 measure (2 beats), in eighth notes, with how
 # often each is chosen. A measure is two of these, or one whole-measure cell.
@@ -116,8 +119,30 @@ WHOLE_MEASURE_CELLS = [
     ((3, 3, 2), 9),      # dotted quarter, dotted quarter, quarter
 ]
 
+# Rhythm cells for 3/4, in eighth notes, with how often each is chosen. A
+# measure is three one-beat cells, a one-beat and a two-beat cell in either
+# order (their weights multiplied), or a whole-measure cell. Left out on
+# purpose: two dotted quarters (3 + 3), which sounds like 6/8, and long notes
+# starting off the beat (e.g. eighth, dotted quarter, quarter), which are
+# sharper syncopations than the 4/4 snippets have.
+BEAT_CELLS_3_4 = [
+    ((2,), 3),          # quarter
+    ((1, 1), 2),        # two eighths
+]
+TWO_BEAT_CELLS_3_4 = [
+    ((4,), 5),          # half
+    ((3, 1), 5),        # dotted quarter, eighth
+    ((1, 2, 1), 1),     # eighth quarter eighth (syncopated)
+]
+WHOLE_MEASURE_CELLS_3_4 = [
+    ((2, 3, 1), 12),    # quarter, dotted quarter (from beat 2), eighth
+]
+
 # how often a snippet has a rest, and which durations a rest may have
 REST_CHANCE = 0.2
+
+# at most this many snippets share rhythm and melodic shape (from different starting notes)
+MAX_PER_SHAPE = 2
 REST_DURATIONS = (1, 2, 4)
 
 # in 2 measure snippets: how often the second measure repeats the first one's
@@ -253,14 +278,29 @@ def key_alterations(key):
 
 # ── Rhythms ──────────────────────────────────────────────────────────────
 
-def all_rhythms():
-    """Every 4/4 rhythm the cells can make, as (durations, weight)."""
+def all_rhythms(time_signature):
+    """Every one-measure rhythm the cells can make for a time signature, as
+    (durations, weight)."""
     rhythms = []
-    for first, first_weight in HALF_MEASURE_CELLS:
-        for second, second_weight in HALF_MEASURE_CELLS:
-            rhythms.append((first + second, first_weight * second_weight))
-    for cell, weight in WHOLE_MEASURE_CELLS:
-        rhythms.append((cell, weight))
+    if time_signature == "4/4":
+        for first, first_weight in HALF_MEASURE_CELLS:
+            for second, second_weight in HALF_MEASURE_CELLS:
+                rhythms.append((first + second, first_weight * second_weight))
+        for cell, weight in WHOLE_MEASURE_CELLS:
+            rhythms.append((cell, weight))
+    elif time_signature == "3/4":
+        for a, a_weight in BEAT_CELLS_3_4:
+            for b, b_weight in BEAT_CELLS_3_4:
+                for c, c_weight in BEAT_CELLS_3_4:
+                    rhythms.append((a + b + c, a_weight * b_weight * c_weight))
+        for beat, beat_weight in BEAT_CELLS_3_4:
+            for pair, pair_weight in TWO_BEAT_CELLS_3_4:
+                rhythms.append((beat + pair, beat_weight * pair_weight))
+                rhythms.append((pair + beat, beat_weight * pair_weight))
+        for cell, weight in WHOLE_MEASURE_CELLS_3_4:
+            rhythms.append((cell, weight))
+    else:
+        sys.exit("Unsupported time signature: " + time_signature)
     return rhythms
 
 
@@ -545,6 +585,7 @@ def make_candidate(rng, key, chromatic, rhythms, bars, made_counts):
         "key": key,
         "measures": measures,
         "shape": shape_of(events, pitch_list, key),
+        "start": letter_position(pitch_list[0]),
         "rhythm": bar_rhythms[0],
         "rhythm2": bar_rhythms[1] if bars > 1 else None,
         "repeated": repeated,
@@ -561,9 +602,10 @@ def make_candidate(rng, key, chromatic, rhythms, bars, made_counts):
 
 
 def snippet_shape(snippet):
-    """The rhythm and melodic shape of a snippet file, to compare with candidates."""
+    """The rhythm and melodic shape of a snippet file, and its starting
+    note, to compare with candidates."""
     if snippet["key"] not in SCALES:
-        return None  # a key we don't generate, so it can't match
+        return None, None  # a key we don't generate, so it can't match
     events, pitches = [], []
     for measure in snippet["measures"]:
         for note in measure:
@@ -571,10 +613,10 @@ def snippet_shape(snippet):
             events.append((duration, note["p"] == "rest"))
             if note["p"] != "rest":
                 pitches.append(note["p"])
-    return shape_of(events, pitches, snippet["key"])
+    return shape_of(events, pitches, snippet["key"]), letter_position(pitches[0])
 
 
-def pick_varied(rng, candidates, count, intended):
+def pick_varied(rng, candidates, count, intended, shape_counts):
     """Picks count candidates one at a time, each time taking the one whose
     features have been picked least so far (ties broken at random). Use is
     measured against how common each feature should be, so common rhythms are
@@ -584,7 +626,10 @@ def pick_varied(rng, candidates, count, intended):
     rhythm's share from the rhythm weights. Features not in it use their share
     of the pool. (Pool shares would be wrong for rhythms: a rhythm with few
     notes can only make a few different melodies, so it is rare in the pool
-    however often it should be picked.)"""
+    however often it should be picked.)
+
+    shape_counts counts the snippets already made with each shape; no shape
+    is picked once it has MAX_PER_SHAPE."""
     remaining = list(candidates)
 
     # a candidate's values of a feature: one, or several for MULTI_VALUE_FEATURES
@@ -611,9 +656,13 @@ def pick_varied(rng, candidates, count, intended):
                     total += weight * sum((used[feature][v] + 1) / shares[feature][v]
                                           for v in feature_values) / len(feature_values)
             return total
+        remaining = [c for c in remaining if shape_counts[c["shape"]] < MAX_PER_SHAPE]
+        if not remaining:
+            break
         best = min(remaining, key=score)
         remaining.remove(best)
         picked.append(best)
+        shape_counts[best["shape"]] += 1
         for feature in VARIETY_WEIGHTS:
             used[feature].update(values(best, feature))
     return picked
@@ -698,32 +747,37 @@ def main():
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--out", default=SNIPPETS_DIR)
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--time", choices=["4/4", "3/4"], default="4/4")
     parser.add_argument("--bars", type=int, choices=[1, 2], default=1)
     parser.add_argument("--chromatic", action="store_true")
     args = parser.parse_args()
 
-    # the only key and time signature supported so far
-    key, chromatic, time_signature, bars = "D major", args.chromatic, "4/4", args.bars
+    # the only key supported so far
+    key, chromatic, time_signature, bars = "D major", args.chromatic, args.time, args.bars
 
     seed = args.seed if args.seed is not None else random.randrange(1000000)
     rng = random.Random(seed)
     print("Seed: %d" % seed)
 
-    # shapes already used, by the main snippets and anything already in the output folder
+    # shapes and starting notes already used, by the main snippets and anything already in the output folder
     existing = load_snippets(SNIPPETS_DIR)
     existing.update(load_snippets(args.out))
-    used_shapes = {snippet_shape(s) for s in existing.values()}
+    used = [snippet_shape(s) for s in existing.values()]
+    used_melodies = set(used)
+    shape_counts = collections.Counter(shape for shape, _ in used)
 
     # a pool of different candidates, much larger than needed, to pick a varied set from
-    rhythms = all_rhythms()
+    rhythms = all_rhythms(time_signature)
     made_counts = {"motion": collections.Counter(), "chromatic": collections.Counter()}
     pool = {}
     attempts = 0
     while len(pool) < args.count * 30 and attempts < args.count * 3000:
         attempts += 1
         candidate = make_candidate(rng, key, chromatic, rhythms, bars, made_counts)
-        if candidate and candidate["shape"] not in used_shapes:
-            pool[candidate["shape"]] = candidate
+        if candidate:
+            melody = (candidate["shape"], candidate["start"])
+            if melody not in used_melodies and shape_counts[candidate["shape"]] < MAX_PER_SHAPE:
+                pool[melody] = candidate
     total_weight = sum(weight for _, weight in rhythms)
     rhythm_shares = {durations: weight / total_weight for durations, weight in rhythms}
     intended = {
@@ -741,7 +795,7 @@ def main():
         if made_counts[feature]:
             total = sum(made_counts[feature].values())
             intended[feature] = {value: n / total for value, n in made_counts[feature].items()}
-    picked = pick_varied(rng, pool.values(), args.count, intended)
+    picked = pick_varied(rng, pool.values(), args.count, intended, shape_counts)
     if len(picked) < args.count:
         sys.exit("Only found %d different snippets" % len(picked))
 
