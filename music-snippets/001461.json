@@ -1,0 +1,18 @@
+{
+    "key": "D minor",
+    "chromatic": false,
+    "timeSignature": "6/8",
+    "measures": [
+        [
+            { "p": "D5", "d": "dotted-quarter" },
+            { "p": "D5", "d": "dotted-quarter" }
+        ],
+        [
+            { "p": "E5", "d": "quarter" },
+            { "p": "F5", "d": "eighth" },
+            { "p": "rest", "d": "eighth" },
+            { "p": "G5", "d": "eighth" },
+            { "p": "A5", "d": "eighth" }
+        ]
+    ]
+}

@@ -1,0 +1,21 @@
+{
+    "key": "D minor",
+    "chromatic": false,
+    "timeSignature": "4/4",
+    "measures": [
+        [
+            { "p": "F5", "d": "eighth" },
+            { "p": "E5", "d": "eighth" },
+            { "p": "F5", "d": "eighth" },
+            { "p": "G5", "d": "eighth" },
+            { "p": "F5", "d": "half" }
+        ],
+        [
+            { "p": "D5", "d": "eighth" },
+            { "p": "G5", "d": "eighth" },
+            { "p": "F5", "d": "eighth" },
+            { "p": "G5", "d": "eighth" },
+            { "p": "E5", "d": "half" }
+        ]
+    ]
+}

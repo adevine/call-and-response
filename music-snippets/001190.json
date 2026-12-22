@@ -1,0 +1,13 @@
+{
+    "key": "D minor",
+    "chromatic": false,
+    "timeSignature": "3/4",
+    "measures": [
+        [
+            { "p": "A4", "d": "quarter" },
+            { "p": "D5", "d": "quarter" },
+            { "p": "F5", "d": "eighth" },
+            { "p": "Bb4", "d": "eighth" }
+        ]
+    ]
+}
