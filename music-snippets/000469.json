@@ -1,0 +1,21 @@
+{
+    "key": "D major",
+    "chromatic": false,
+    "timeSignature": "6/8",
+    "measures": [
+        [
+            { "p": "F#4", "d": "eighth" },
+            { "p": "F#4", "d": "eighth" },
+            { "p": "B4", "d": "eighth" },
+            { "p": "D5", "d": "quarter" },
+            { "p": "C#5", "d": "eighth" }
+        ],
+        [
+            { "p": "B4", "d": "quarter" },
+            { "p": "A4", "d": "eighth" },
+            { "p": "G4", "d": "eighth" },
+            { "p": "F#4", "d": "eighth" },
+            { "p": "E4", "d": "eighth" }
+        ]
+    ]
+}

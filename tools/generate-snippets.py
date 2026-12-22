@@ -156,6 +156,9 @@ BEAT_CELLS_6_8 = [
 # rhythms left out of 1 measure snippets, by time signature: two dotted
 # quarters is only two notes, too little to be a snippet on its own
 ONE_MEASURE_EXCLUDED = {"6/8": [(3, 3)]}
+# rhythms that may not fill every measure of a 2 measure snippet, by time
+# signature: two dotted quarters in both measures is only four plain notes
+EVERY_MEASURE_EXCLUDED = {"6/8": [(3, 3)]}
 
 # how often a snippet has a rest, and which durations a rest may have, by
 # time signature (in 6/8 a rest may fill a whole beat, a dotted quarter)
@@ -562,6 +565,8 @@ def make_candidate(rng, key, chromatic, time_signature, rhythms, bars, made_coun
             repeated = True
         else:
             bar_rhythms.append(random_rhythm())
+    if bars > 1 and len(set(bar_rhythms)) == 1 and bar_rhythms[0] in EVERY_MEASURE_EXCLUDED.get(time_signature, []):
+        return None
     sequence = bars == 2 and repeated and rng.random() < SEQUENCE_CHANCE
 
     durations = tuple(d for rhythm in bar_rhythms for d in rhythm)
