@@ -167,6 +167,8 @@ export function startPlayback(snippet, tempo, ready, schedule) {
     });
 
     function finish() {
+        // Nothing is left to stop, so a later stop() must not cut off the room echo.
+        stopped = true;
         resolveDone();
         // Disconnect once the room echo has died away.
         setTimeout(function () {
