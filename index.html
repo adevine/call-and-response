@@ -123,6 +123,19 @@
             color: #bbb;
             border-color: #ddd;
         }
+        /* a setting with another setting to its right on the same line (the key, then Allow Accidentals?) */
+        .setting-row,
+        .setting-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 15px;
+        }
+        /* when Allow Accidentals? wraps onto a second line, the Key label stays level with the key dropdown */
+        .settings > .key-label,
+        .settings > .setting-row {
+            align-self: baseline;
+        }
         select {
             padding: 8px;
             border: 1px solid #ccc;
@@ -225,10 +238,16 @@
             max-width: 100%;
             text-align: center;
         }
-        /* the SVG is given its width by showMusic(), and shrinks to fit narrow screens */
-        #notation svg {
+        /* the SVG is given its width by sizeMusic(), and shrinks to fit narrow screens */
+        #notation svg,
+        #firstNote svg {
             max-width: 100%;
             height: auto;
+        }
+        /* the first note only, shown above the Reveal music button */
+        #firstNote {
+            max-width: 100%;
+            margin-bottom: 10px;
         }
         .placeholder {
             color: #888;
@@ -251,21 +270,40 @@
             color: #888;
         }
 
-        /* ── Phones ──────────────────────────────────────────────────────── */
-        @media (max-width: 500px) {
+        /* ── Phones and narrow windows ───────────────────────────────────── */
+        /* below 720px, the key and Allow Accidentals? no longer fit on one line with the labels on the left */
+        @media (max-width: 720px) {
             .container {
                 width: auto;
                 margin: 12px;
                 padding: 15px;
             }
-            /* labels above their settings, to leave the full width for the buttons */
+            /* labels above their settings, to leave the full width for the buttons. Every setting takes the full
+               width, except the key and Allow Accidentals?, which sit side by side in two columns. */
             .settings {
-                grid-template-columns: 1fr;
-                gap: 4px;
+                grid-template-columns: auto 1fr;
+                grid-auto-flow: row dense; /* lets the Allow Accidentals? label go beside the Key label */
+                gap: 4px 20px;
+            }
+            .settings > * {
+                grid-column: 1 / -1;
             }
             .setting-label {
                 text-align: left;
                 margin-top: 8px;
+            }
+            /* the key row's wrappers step aside, so their contents are placed in the settings grid directly */
+            .setting-row,
+            .setting-group {
+                display: contents;
+            }
+            .settings > .key-label,
+            #keySelect {
+                grid-column: 1;
+            }
+            .accidentals-label,
+            .accidentals-buttons {
+                grid-column: 2;
             }
         }
     </style>
@@ -281,6 +319,7 @@
         <p id="instructions" class="instructions" hidden>
             Choose your settings, then click "New snippet" to hear a short piece of music.<br/>
             Try to play it back on your instrument, then click "Reveal music" to check yourself.<br/>
+            To see the first note, or all of the music, straight away, change "Show Music?".<br/>
             Click "Play again" to hear the same snippet again. In 6/8 time, the tempo counts dotted quarter notes.
         </p>
 
@@ -294,18 +333,19 @@
                 <button class="choice-btn instrument-btn" data-value="cello" disabled title="Coming soon">Cello</button>
             </div>
 
-            <!-- key: the options are added by showKeyOptions() -->
-            <label class="setting-label" for="keySelect">Key</label>
-            <div>
+            <!-- key (the options are added by showKeyOptions()), and to its right, whether the snippet may use notes
+                 outside the key: Yes picks from all snippets, so some will have accidentals and some won't (see
+                 pickSnippet()) -->
+            <label class="setting-label key-label" for="keySelect">Key</label>
+            <div class="setting-row">
                 <select id="keySelect"></select>
-            </div>
-
-            <!-- whether the snippet may use notes outside the key: Yes picks from all snippets, so some will have
-                 accidentals and some won't (see pickSnippet()) -->
-            <span class="setting-label">Allow Accidentals?</span>
-            <div class="choice-buttons">
-                <button class="choice-btn chromatic-btn" data-value="false">No</button>
-                <button class="choice-btn chromatic-btn" data-value="true">Yes</button>
+                <div class="setting-group">
+                    <span class="setting-label accidentals-label">Allow Accidentals?</span>
+                    <div class="choice-buttons accidentals-buttons">
+                        <button class="choice-btn chromatic-btn" data-value="false">No</button>
+                        <button class="choice-btn chromatic-btn" data-value="true">Yes</button>
+                    </div>
+                </div>
             </div>
 
             <span class="setting-label">Time Signature</span>
@@ -319,6 +359,15 @@
             <div class="choice-buttons">
                 <button class="choice-btn bars-btn" data-value="1">1 measure</button>
                 <button class="choice-btn bars-btn" data-value="2">2 measures</button>
+            </div>
+
+            <!-- how much of a new snippet's notation shows straight away: none, the first note or all of it (see
+                 showNewMusic()) -->
+            <span class="setting-label">Show Music?</span>
+            <div class="choice-buttons">
+                <button class="choice-btn show-btn" data-value="no">No</button>
+                <button class="choice-btn show-btn" data-value="first">Only first note</button>
+                <button class="choice-btn show-btn" data-value="yes">Yes</button>
             </div>
 
             <label class="setting-label" for="tempoSlider">Tempo</label>
@@ -337,12 +386,14 @@
         </div>
         <p id="message" role="alert"></p>
 
-        <!-- the notation of the current snippet, hidden behind the Reveal music button until the user wants to check
-             their playing (see hideMusic() and revealMusic()) -->
+        <!-- the notation of the current snippet, normally hidden behind the Reveal music button until the user wants
+             to check their playing (see showNewMusic() and revealMusic()) -->
         <div id="music">
             <p id="placeholder" class="placeholder">Click "New snippet" to hear your first snippet.</p>
+            <!-- the first note only, when Show Music? is "Only first note" (filled in by drawMusic()) -->
+            <div id="firstNote" hidden></div>
             <button id="revealBtn" class="choice-btn" hidden>Reveal music</button>
-            <!-- the notation and caption, filled in by showMusic() -->
+            <!-- the notation and caption, filled in by drawMusic() -->
             <div id="notation" hidden>
                 <div id="notationDrawing"></div>
                 <p id="caption"></p>
@@ -376,8 +427,12 @@
             chromatic: false,
             timeSignature: "4/4",
             bars: 1,
+            showMusic: "no", // "no", "first" (the first note only) or "yes"
             tempo: 72
         };
+
+        // the settings that change which snippets match (the others only change how a snippet is played or shown)
+        const MATCHING_SETTINGS = ["key", "chromatic", "timeSignature", "bars"];
 
         // the tempo range, in beats per minute (also set on the slider in the HTML)
         const MIN_TEMPO = 40;
@@ -478,8 +533,8 @@
 
             current = next;
             startPlayback(document.getElementById("newBtn"));
-            hideMusic();
-            showMusic();
+            showNewMusic(settings.showMusic);
+            drawMusic(settings.showMusic);
             document.getElementById("againBtn").disabled = false;
             prepareNextSnippet();
         }
@@ -527,35 +582,53 @@
 
         // ── Drawing ──────────────────────────────────────────────────────────
 
-        // hides the notation behind the Reveal music button, for a new snippet
-        function hideMusic() {
+        // For a new snippet, shows as much of the notation as the Show Music? setting (show) asks for: "no" hides it
+        // all behind the Reveal music button, "first" shows the first note above that button, and "yes" shows all of
+        // it with no button
+        function showNewMusic(show) {
             document.getElementById("placeholder").hidden = true;
-            document.getElementById("notation").hidden = true;
-            document.getElementById("revealBtn").hidden = false;
+            document.getElementById("firstNote").hidden = show !== "first";
+            document.getElementById("revealBtn").hidden = show === "yes";
+            document.getElementById("notation").hidden = show !== "yes";
         }
 
-        // called by the Reveal music button: shows the notation of the current snippet
+        // called by the Reveal music button: shows all of the current snippet's notation, in place of the first note
         function revealMusic() {
             document.getElementById("revealBtn").hidden = true;
+            document.getElementById("firstNote").hidden = true;
             document.getElementById("notation").hidden = false;
         }
 
-        // draws the current snippet's notation (which may still be hidden), with a caption saying which snippet it is
-        async function showMusic() {
+        // Draws the current snippet's notation (which may still be hidden), with a caption saying which snippet it
+        // is, and when show is "first", its first note on its own too
+        async function drawMusic(show) {
             const shown = current;
             // VexFlow draws music symbols with a font, which must have loaded first
             await document.fonts.ready;
             if (shown !== current) {
                 return; // another snippet was picked meanwhile
             }
-            const svg = renderMusic(shown.snippet);
-            svg.style.width = (Number(svg.getAttribute("width")) * MUSIC_SCALE) + "px";
-            svg.setAttribute("role", "img");
-            svg.setAttribute("aria-label", "Music notation for the snippet");
+            const svg = sizeMusic(renderMusic(shown.snippet), "Music notation for the snippet");
             document.getElementById("notationDrawing").replaceChildren(svg);
+
+            const firstNote = document.getElementById("firstNote");
+            if (show === "first") {
+                const firstSvg = renderMusic(shown.snippet, { firstNoteOnly: true });
+                firstNote.replaceChildren(sizeMusic(firstSvg, "The first note of the snippet"));
+            } else {
+                firstNote.replaceChildren();
+            }
 
             const number = parseInt(shown.file, 10); // e.g. "000010.json" is snippet 10
             document.getElementById("caption").textContent = "Snippet " + number + " in " + displayKey(shown.snippet.key);
+        }
+
+        // sets an SVG from renderMusic() to its size on the page, and describes it for screen readers
+        function sizeMusic(svg, description) {
+            svg.style.width = (Number(svg.getAttribute("width")) * MUSIC_SCALE) + "px";
+            svg.setAttribute("role", "img");
+            svg.setAttribute("aria-label", description);
+            return svg;
         }
 
         // a key name for showing on the page, with real sharp and flat signs, e.g. "Bb major" becomes "B♭ major"
@@ -603,7 +676,7 @@
         // snippet already shown stays as it is.
         function changeSetting(name, value) {
             settings[name] = value;
-            if (name !== "instrument" && name !== "tempo" && snippetIndex.length > 0) {
+            if (MATCHING_SETTINGS.includes(name) && snippetIndex.length > 0) {
                 prepareNextSnippet();
             }
         }
@@ -633,6 +706,12 @@
             showSelected(".bars-btn", bars);
         }
 
+        // how much of the notation shows for the next new snippet ("no", "first" or "yes", see showNewMusic())
+        function selectShowMusic(show) {
+            changeSetting("showMusic", show);
+            showSelected(".show-btn", show);
+        }
+
         // sets the tempo, kept within MIN_TEMPO to MAX_TEMPO. It applies the next time music is played.
         function selectTempo(tempo) {
             const clamped = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, Math.round(tempo)));
@@ -658,6 +737,9 @@
         document.querySelectorAll(".bars-btn").forEach(button => {
             button.addEventListener("click", () => selectBars(Number(button.dataset.value)));
         });
+        document.querySelectorAll(".show-btn").forEach(button => {
+            button.addEventListener("click", () => selectShowMusic(button.dataset.value));
+        });
         document.getElementById("tempoSlider").addEventListener("input", event => selectTempo(Number(event.target.value)));
         document.getElementById("tempoDownBtn").addEventListener("click", () => selectTempo(settings.tempo - 1));
         document.getElementById("tempoUpBtn").addEventListener("click", () => selectTempo(settings.tempo + 1));
@@ -676,6 +758,7 @@
         selectChromatic(DEFAULTS.chromatic);
         selectTimeSignature(DEFAULTS.timeSignature);
         selectBars(DEFAULTS.bars);
+        selectShowMusic(DEFAULTS.showMusic);
         selectTempo(DEFAULTS.tempo);
 
         // load the list of snippets, then pick the first one ahead of time

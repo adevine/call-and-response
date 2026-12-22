@@ -17,6 +17,7 @@
  *     import { renderMusic } from "./scripts/render-music.js";
  *     await document.fonts.ready;
  *     const svg = renderMusic(snippet);
+ *     const hint = renderMusic(snippet, { firstNoteOnly: true });
  *
  * The returned SVG uses currentColor, so it takes the CSS "color" of whatever
  * element it is placed in. It has a viewBox, so CSS like
@@ -36,6 +37,7 @@ const VEXFLOW_DURATIONS = {
 // Layout settings, in SVG units (pixels at 100% scale).
 const STAVE_TOP = 40;              // y position of the staff (leaves room for high ledger notes)
 const NOTE_SPACE_MIN = 120;        // minimum width of the note area in each measure
+const FIRST_NOTE_SPACE_MIN = 40;   // the same, when only the first note is drawn
 const NOTE_SPACE_SCALE = 1.6;      // how much wider than the tightest possible spacing
 const MEASURE_END_PADDING = 20;    // space between the last note and the barline
 const SVG_PADDING = 10;            // empty margin around the finished drawing
@@ -154,17 +156,27 @@ function addCourtesyAccidentals(previousMeasure, measure, notes) {
  *         "timeSignature": "4/4",
  *         "measures": [ [ { "p": "A4", "d": "quarter" }, ... ], ... ]
  *     }
+ * options (optional):
+ *     firstNoteOnly: true draws only the clef, key signature, time signature
+ *         and the snippet's first note, with no barline after it (a hint of
+ *         where the music starts). Snippets never start with a rest.
  */
-export function renderMusic(snippet) {
+export function renderMusic(snippet, options) {
+    const firstNoteOnly = Boolean(options && options.firstNoteOnly);
+    const snippetMeasures = firstNoteOnly ? [[snippet.measures[0][0]]] : snippet.measures;
     const keySignature = toVexFlowKey(snippet.key);
     const timeSignature = snippet.timeSignature;
     const [numBeats, beatValue] = timeSignature.split("/").map(Number);
     const beamGroups = VexFlow.Beam.getDefaultBeamGroups(timeSignature);
 
     // Build the notes, voice and beams for each measure.
-    const measures = snippet.measures.map(function (measure, index) {
+    const measures = snippetMeasures.map(function (measure, index) {
         const notes = buildNotes(measure);
         const voice = new VexFlow.Voice({ numBeats: numBeats, beatValue: beatValue });
+        if (firstNoteOnly) {
+            // a voice normally has to fill its measure exactly
+            voice.setMode(VexFlow.Voice.Mode.SOFT);
+        }
         voice.addTickables(notes);
 
         // Add sharps, flats and naturals where the key signature and earlier notes
@@ -172,7 +184,7 @@ export function renderMusic(snippet) {
         // accidentals reset at each barline.
         VexFlow.Accidental.applyAccidentals([voice], keySignature);
         if (index > 0) {
-            addCourtesyAccidentals(snippet.measures[index - 1], measure, notes);
+            addCourtesyAccidentals(snippetMeasures[index - 1], measure, notes);
         }
 
         const beams = VexFlow.Beam.generateBeams(notes, { groups: beamGroups });
@@ -190,12 +202,12 @@ export function renderMusic(snippet) {
             stave.addTimeSignature(timeSignature);
         }
         if (index === measures.length - 1) {
-            stave.setEndBarType(VexFlow.Barline.type.END);
+            stave.setEndBarType(firstNoteOnly ? VexFlow.Barline.type.NONE : VexFlow.Barline.type.END);
         }
 
         const formatter = new VexFlow.Formatter().joinVoices([measure.voice]);
         const tightWidth = formatter.preCalculateMinTotalWidth([measure.voice]);
-        const noteSpace = Math.max(NOTE_SPACE_MIN, tightWidth * NOTE_SPACE_SCALE);
+        const noteSpace = Math.max(firstNoteOnly ? FIRST_NOTE_SPACE_MIN : NOTE_SPACE_MIN, tightWidth * NOTE_SPACE_SCALE);
         const modifierWidth = stave.getNoteStartX() - x;
         stave.setWidth(modifierWidth + noteSpace + MEASURE_END_PADDING);
 
