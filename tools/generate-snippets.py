@@ -6,12 +6,13 @@ format described in CLAUDE.md.
 
 How a snippet is made:
   1. Rhythm: each measure is built from beat-aligned rhythm cells (see
-     HALF_MEASURE_CELLS and WHOLE_MEASURE_CELLS for 4/4, and the BEAT_CELLS_3_4
-     group for 3/4), so notes sit sensibly on the beat. In 2 measure snippets, the second measure sometimes repeats the
-     first one's rhythm (see REPEAT_RHYTHM_CHANCE), and in 3/4 it is
+     HALF_MEASURE_CELLS and WHOLE_MEASURE_CELLS for 4/4, the BEAT_CELLS_3_4
+     group for 3/4 and BEAT_CELLS_6_8 for 6/8), so notes sit sensibly on the
+     beat. In 2 measure snippets, the second measure sometimes repeats the
+     first one's rhythm (see REPEAT_RHYTHM_CHANCE), and in 3/4 and 6/8 it is
      sometimes one held note, a dotted half (see HELD_LAST_MEASURE_CHANCE).
-     About 1 in 5 snippets turns
-     one note (never the first or last) into a rest.
+     About 1 in 5 snippets turns one note (never the first or last) into a
+     rest.
   2. Melody: a starting note, then melodic figures strung together (scale runs,
      arpeggios, neighbor notes, leaps with a step back, repeated notes, turns
      and skips; see FIGURES). Moves are counted in scale steps, so every note is
@@ -46,7 +47,7 @@ How a snippet is made:
      shape (the same moves in scale steps from a different starting note),
      counting the snippets already in music-snippets/.
 
-Only the settings needed so far are supported: major, 4/4 or 3/4, 1 or 2
+Only the settings needed so far are supported: major, 4/4, 3/4 or 6/8, 1 or 2
 measures, with or without accidentals. Other settings can be added to
 SCALES, the rhythm cells, etc.
 
@@ -57,10 +58,11 @@ Usage, from the project folder:
     python3 tools/generate-snippets.py --count 20 --bars 2 --out scratch/sample-snippets --seed 1
     python3 tools/generate-snippets.py --count 25 --chromatic
     python3 tools/generate-snippets.py --count 50 --time 3/4
+    python3 tools/generate-snippets.py --count 40 --time 6/8
 
 Options:
     --count N    number of snippets to make (required)
-    --time T     time signature, 4/4 or 3/4 (default 4/4)
+    --time T     time signature, 4/4, 3/4 or 6/8 (default 4/4)
     --bars N     number of measures in each snippet, 1 or 2 (default 1)
     --chromatic  make snippets with accidentals (default: none)
     --out DIR    folder to write to (default music-snippets)
@@ -140,12 +142,28 @@ WHOLE_MEASURE_CELLS_3_4 = [
     ((2, 3, 1), 12),    # quarter, dotted quarter (from beat 2), eighth
 ]
 
-# how often a snippet has a rest, and which durations a rest may have
+# Rhythm cells for 6/8, in eighth notes, with how often each is chosen. A
+# measure is two one-beat cells (a beat is a dotted quarter), their weights
+# multiplied. Left out on purpose: three quarters (2 + 2 + 2), which sounds like
+# 3/4, notes held across the middle of the measure, and sixteenths, which the
+# snippet format doesn't have.
+BEAT_CELLS_6_8 = [
+    ((2, 1), 4),        # quarter, eighth (the long-short lilt of 6/8)
+    ((1, 1, 1), 3),     # three eighths
+    ((3,), 3),          # dotted quarter
+    ((1, 2), 1),        # eighth, quarter (short-long, less common)
+]
+# rhythms left out of 1 measure snippets, by time signature: two dotted
+# quarters is only two notes, too little to be a snippet on its own
+ONE_MEASURE_EXCLUDED = {"6/8": [(3, 3)]}
+
+# how often a snippet has a rest, and which durations a rest may have, by
+# time signature (in 6/8 a rest may fill a whole beat, a dotted quarter)
 REST_CHANCE = 0.2
+REST_DURATIONS = {"4/4": (1, 2, 4), "3/4": (1, 2, 4), "6/8": (1, 2, 3)}
 
 # at most this many snippets share rhythm and melodic shape (from different starting notes)
 MAX_PER_SHAPE = 2
-REST_DURATIONS = (1, 2, 4)
 
 # in 2 measure snippets: how often the second measure repeats the first one's
 # rhythm, and how often (of those) it repeats the melody too, moved up or down
@@ -155,9 +173,9 @@ SEQUENCE_CHANCE = 0.4
 SEQUENCE_SHIFTS = (-2, -1, 1, 2)
 
 # in 2 measure snippets, the chance the last measure is one held note (a dotted
-# half), by time signature; a short phrase that comes to rest sounds natural in 3/4
-HELD_LAST_MEASURE_CHANCE = {"3/4": 0.1}
-HELD_LAST_MEASURE = {"3/4": (6,)}
+# half), by time signature; a short phrase that comes to rest sounds natural in 3/4 and 6/8
+HELD_LAST_MEASURE_CHANCE = {"3/4": 0.1, "6/8": 0.1}
+HELD_LAST_MEASURE = {"3/4": (6,), "6/8": (6,)}
 
 
 # Melodic figures: each returns a list of moves in scale steps (+1 is the next
@@ -285,9 +303,9 @@ def key_alterations(key):
 
 # ── Rhythms ──────────────────────────────────────────────────────────────
 
-def all_rhythms(time_signature):
+def all_rhythms(time_signature, bars):
     """Every one-measure rhythm the cells can make for a time signature, as
-    (durations, weight)."""
+    (durations, weight), for snippets of bars measures."""
     rhythms = []
     if time_signature == "4/4":
         for first, first_weight in HALF_MEASURE_CELLS:
@@ -306,16 +324,23 @@ def all_rhythms(time_signature):
                 rhythms.append((pair + beat, beat_weight * pair_weight))
         for cell, weight in WHOLE_MEASURE_CELLS_3_4:
             rhythms.append((cell, weight))
+    elif time_signature == "6/8":
+        for first, first_weight in BEAT_CELLS_6_8:
+            for second, second_weight in BEAT_CELLS_6_8:
+                rhythms.append((first + second, first_weight * second_weight))
     else:
         sys.exit("Unsupported time signature: " + time_signature)
+    if bars == 1:
+        excluded = ONE_MEASURE_EXCLUDED.get(time_signature, [])
+        rhythms = [(durations, weight) for durations, weight in rhythms if durations not in excluded]
     return rhythms
 
 
-def add_rest(rng, durations):
+def add_rest(rng, durations, time_signature):
     """Turns one note (never the first or last) into a rest. Returns a list of
     (duration, is_rest), or None if no note can become a rest. A rest at the
     end would sound much like the note before it being longer."""
-    places = [i for i in range(1, len(durations) - 1) if durations[i] in REST_DURATIONS]
+    places = [i for i in range(1, len(durations) - 1) if durations[i] in REST_DURATIONS[time_signature]]
     # leave at least two notes to play
     if not places or len(durations) < 3:
         return None
@@ -541,7 +566,7 @@ def make_candidate(rng, key, chromatic, time_signature, rhythms, bars, made_coun
 
     durations = tuple(d for rhythm in bar_rhythms for d in rhythm)
     if not sequence and rng.random() < REST_CHANCE:
-        events = add_rest(rng, durations)
+        events = add_rest(rng, durations, time_signature)
         if events is None:
             return None
     else:
@@ -757,7 +782,7 @@ def main():
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--out", default=SNIPPETS_DIR)
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--time", choices=["4/4", "3/4"], default="4/4")
+    parser.add_argument("--time", choices=["4/4", "3/4", "6/8"], default="4/4")
     parser.add_argument("--bars", type=int, choices=[1, 2], default=1)
     parser.add_argument("--chromatic", action="store_true")
     args = parser.parse_args()
@@ -777,7 +802,7 @@ def main():
     shape_counts = collections.Counter(shape for shape, _ in used)
 
     # a pool of different candidates, much larger than needed, to pick a varied set from
-    rhythms = all_rhythms(time_signature)
+    rhythms = all_rhythms(time_signature, bars)
     made_counts = {"motion": collections.Counter(), "chromatic": collections.Counter()}
     pool = {}
     attempts = 0

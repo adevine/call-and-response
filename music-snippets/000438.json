@@ -1,0 +1,12 @@
+{
+    "key": "D major",
+    "chromatic": false,
+    "timeSignature": "6/8",
+    "measures": [
+        [
+            { "p": "G4", "d": "dotted-quarter" },
+            { "p": "D4", "d": "eighth" },
+            { "p": "B3", "d": "quarter" }
+        ]
+    ]
+}
