@@ -18,6 +18,7 @@
  *     await document.fonts.ready;
  *     const svg = renderMusic(snippet);
  *     const hint = renderMusic(snippet, { firstNoteOnly: true });
+ *     const forViola = renderMusic(snippet, { clef: "alto" });
  *
  * The returned SVG uses currentColor, so it takes the CSS "color" of whatever
  * element it is placed in. It has a viewBox, so CSS like
@@ -41,6 +42,14 @@ const FIRST_NOTE_SPACE_MIN = 40;   // the same, when only the first note is draw
 const NOTE_SPACE_SCALE = 1.6;      // how much wider than the tightest possible spacing
 const MEASURE_END_PADDING = 20;    // space between the last note and the barline
 const SVG_PADDING = 10;            // empty margin around the finished drawing
+
+// The clefs that can be drawn, with the note on each one's middle line, where
+// rests are placed.
+const MIDDLE_LINE_NOTES = {
+    "treble": "b/4",
+    "alto": "c/4",
+    "bass": "d/3"
+};
 
 /*
  * Converts a snippet key such as "D major", "D minor" or "Bb minor" into a
@@ -66,9 +75,9 @@ function toVexFlowPitch(pitch) {
 }
 
 /*
- * Builds the VexFlow notes for one measure of a snippet.
+ * Builds the VexFlow notes for one measure of a snippet, on the given clef.
  */
-function buildNotes(measure) {
+function buildNotes(measure, clef) {
     return measure.map(function (note) {
         const duration = VEXFLOW_DURATIONS[note.d];
         if (!duration) {
@@ -77,12 +86,13 @@ function buildNotes(measure) {
 
         let staveNote;
         if (note.p === "rest") {
-            // Rests are positioned on the middle line of the treble staff.
-            staveNote = new VexFlow.StaveNote({ keys: ["b/4"], duration: duration + "r" });
+            // Rests are positioned on the middle line of the staff.
+            staveNote = new VexFlow.StaveNote({ keys: [MIDDLE_LINE_NOTES[clef]], duration: duration + "r", clef: clef });
         } else {
             staveNote = new VexFlow.StaveNote({
                 keys: [toVexFlowPitch(note.p)],
                 duration: duration,
+                clef: clef,
                 autoStem: true
             });
         }
@@ -160,9 +170,15 @@ function addCourtesyAccidentals(previousMeasure, measure, notes) {
  *     firstNoteOnly: true draws only the clef, key signature, time signature
  *         and the snippet's first note, with no barline after it (a hint of
  *         where the music starts). Snippets never start with a rest.
+ *     clef: "treble" (the default, for the violin), "alto" (viola) or "bass"
+ *         (cello).
  */
 export function renderMusic(snippet, options) {
     const firstNoteOnly = Boolean(options && options.firstNoteOnly);
+    const clef = (options && options.clef) || "treble";
+    if (!(clef in MIDDLE_LINE_NOTES)) {
+        throw new Error("Unrecognized clef: " + clef);
+    }
     const snippetMeasures = firstNoteOnly ? [[snippet.measures[0][0]]] : snippet.measures;
     const keySignature = toVexFlowKey(snippet.key);
     const timeSignature = snippet.timeSignature;
@@ -171,7 +187,7 @@ export function renderMusic(snippet, options) {
 
     // Build the notes, voice and beams for each measure.
     const measures = snippetMeasures.map(function (measure, index) {
-        const notes = buildNotes(measure);
+        const notes = buildNotes(measure, clef);
         const voice = new VexFlow.Voice({ numBeats: numBeats, beatValue: beatValue });
         if (firstNoteOnly) {
             // a voice normally has to fill its measure exactly
@@ -197,7 +213,7 @@ export function renderMusic(snippet, options) {
     measures.forEach(function (measure, index) {
         const stave = new VexFlow.Stave(x, STAVE_TOP, 0);
         if (index === 0) {
-            stave.addClef("treble");
+            stave.addClef(clef);
             stave.addKeySignature(keySignature);
             stave.addTimeSignature(timeSignature);
         }
@@ -254,7 +270,8 @@ export function renderMusic(snippet, options) {
  */
 function musicBounds(measures) {
     // Staff lines are numbered 0 (top) to 4 (bottom). The treble clef reaches
-    // about 2 spaces beyond the staff, i.e. "lines" -2 and 6.
+    // about 2 spaces beyond the staff, i.e. "lines" -2 and 6 (the alto and
+    // bass clefs stay within these).
     const firstStave = measures[0].stave;
     let top = firstStave.getYForLine(-2);
     let bottom = firstStave.getYForLine(6);

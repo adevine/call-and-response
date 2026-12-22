@@ -115,14 +115,6 @@
             background-color: var(--blue);
             color: white;
         }
-        /* instruments that aren't supported yet (viola and cello) */
-        .choice-btn:disabled,
-        .choice-btn:disabled:hover {
-            cursor: not-allowed;
-            background-color: white;
-            color: #bbb;
-            border-color: #ddd;
-        }
         /* a setting with another setting to its right on the same line (the key, then Allow Accidentals?) */
         .setting-row,
         .setting-group {
@@ -325,12 +317,12 @@
 
         <!-- the settings, which start at DEFAULTS each time the page loads (see the select...() functions) -->
         <div class="settings">
-            <!-- instrument: viola and cello need the music moved to their range and clef, which isn't done yet -->
+            <!-- instrument: the music is moved to its range and drawn in its clef (see transposeMusic() and CLEFS) -->
             <span class="setting-label">Instrument</span>
             <div class="choice-buttons">
                 <button class="choice-btn instrument-btn" data-value="violin">Violin</button>
-                <button class="choice-btn instrument-btn" data-value="viola" disabled title="Coming soon">Viola</button>
-                <button class="choice-btn instrument-btn" data-value="cello" disabled title="Coming soon">Cello</button>
+                <button class="choice-btn instrument-btn" data-value="viola">Viola</button>
+                <button class="choice-btn instrument-btn" data-value="cello">Cello</button>
             </div>
 
             <!-- key (the options are added by showKeyOptions()), and to its right, whether the snippet may use notes
@@ -431,8 +423,12 @@
             tempo: 72
         };
 
-        // the settings that change which snippets match (the others only change how a snippet is played or shown)
-        const MATCHING_SETTINGS = ["key", "chromatic", "timeSignature", "bars"];
+        // the settings that change which snippets match (the others only change how a snippet is played or shown).
+        // The instrument is one, as a snippet may not fit the cello's range in every key.
+        const MATCHING_SETTINGS = ["instrument", "key", "chromatic", "timeSignature", "bars"];
+
+        // the clef each instrument's music is drawn in
+        const CLEFS = { violin: "treble", viola: "alto", cello: "bass" };
 
         // the tempo range, in beats per minute (also set on the slider in the HTML)
         const MIN_TEMPO = 40;
@@ -446,7 +442,7 @@
         let settings = { ...DEFAULTS };  // the current settings, the same fields as DEFAULTS
         let snippetIndex = [];           // every snippet's entry in music-snippets/index.json
         const snippetCache = new Map();  // snippet files already downloaded, by file name
-        let current = null;              // the snippet being shown: { file, snippet } (snippet is transposed)
+        let current = null;              // the snippet being shown: { file, snippet, instrument } (see pickSnippet())
         let upcoming = null;             // the next snippet, picked ahead of time (see prepareNextSnippet())
         let playback = null;             // the playback object from playMusic(), while music is playing
         let playingButton = null;        // the button that started the music playing, which is now a stop button
@@ -475,10 +471,10 @@
             return copy;
         }
 
-        // Picks a random snippet matching the settings, transposed to the chosen key, as { file, snippet }. When
-        // accidentals are allowed, snippets with and without accidentals both match. Avoids
-        // the snippet being shown now, unless it is the only one that matches. Snippets that won't fit the violin's
-        // first position range in the chosen key are skipped. Returns null if no snippet matches.
+        // Picks a random snippet matching the settings, transposed to the chosen key for the chosen instrument, as
+        // { file, snippet, instrument }. When accidentals are allowed, snippets with and without accidentals both
+        // match. Avoids the snippet being shown now, unless it is the only one that matches. Snippets that won't fit
+        // the instrument's first position range in the chosen key are skipped. Returns null if no snippet matches.
         async function pickSnippet(choices) {
             const [tonic, mode] = choices.key.split(" ");
             let matches = snippetIndex.filter(entry =>
@@ -491,9 +487,9 @@
                 matches = matches.filter(entry => entry.file !== current.file);
             }
             for (const entry of shuffled(matches)) {
-                const transposed = transposeMusic(await loadSnippet(entry.file), tonic);
+                const transposed = transposeMusic(await loadSnippet(entry.file), tonic, choices.instrument);
                 if (transposed) {
-                    return { file: entry.file, snippet: transposed };
+                    return { file: entry.file, snippet: transposed, instrument: choices.instrument };
                 }
             }
             return null;
@@ -543,7 +539,8 @@
         function startPlayback(button) {
             stopPlayback();
             try {
-                playback = playMusic(current.snippet, settings.tempo, settings.instrument);
+                // the instrument the snippet was picked for, so the sound matches the notation
+                playback = playMusic(current.snippet, settings.tempo, current.instrument);
             } catch (error) {
                 showMessage("The music could not be played (" + error.message + ").");
                 return;
@@ -608,12 +605,13 @@
             if (shown !== current) {
                 return; // another snippet was picked meanwhile
             }
-            const svg = sizeMusic(renderMusic(shown.snippet), "Music notation for the snippet");
+            const clef = CLEFS[shown.instrument];
+            const svg = sizeMusic(renderMusic(shown.snippet, { clef: clef }), "Music notation for the snippet");
             document.getElementById("notationDrawing").replaceChildren(svg);
 
             const firstNote = document.getElementById("firstNote");
             if (show === "first") {
-                const firstSvg = renderMusic(shown.snippet, { firstNoteOnly: true });
+                const firstSvg = renderMusic(shown.snippet, { firstNoteOnly: true, clef: clef });
                 firstNote.replaceChildren(sizeMusic(firstSvg, "The first note of the snippet"));
             } else {
                 firstNote.replaceChildren();
