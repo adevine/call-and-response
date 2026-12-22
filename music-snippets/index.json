@@ -388,6 +388,21 @@
         { "file": "000386.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 1 },
         { "file": "000387.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 1 },
         { "file": "000388.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 1 },
-        { "file": "000389.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 1 }
+        { "file": "000389.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 1 },
+        { "file": "000390.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000391.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000392.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000393.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000394.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000395.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000396.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000397.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000398.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000399.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000400.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000401.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000402.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000403.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 },
+        { "file": "000404.json", "majorKey": true, "chromatic": true, "timeSignature": "3/4", "bars": 2 }
     ]
 }
