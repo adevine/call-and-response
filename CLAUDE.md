@@ -52,10 +52,11 @@ Track current updates and next steps here in this section.
 - 40 generated snippets (000445 - 000484): D major, not chromatic, 6/8, 2 measures
 - 12 generated snippets (000485 - 000496): D major, chromatic, 6/8, 1 measure
 - 12 generated snippets (000497 - 000508): D major, chromatic, 6/8, 2 measures (the last group of the 2026-12-20 plan)
+- doubled the generated 1 measure groups (seed 2): 000509 - 000608 4/4 (100), 000609 - 000633 4/4 chromatic (25), 000634 - 000683 3/4 (50), 000684 - 000698 3/4 chromatic (15), 000699 - 000738 6/8 (40), 000739 - 000750 6/8 chromatic (12)
 
 ### Next steps
 
-- more snippets later, one group at a time, reviewing a sample of 20 before each full batch (small chromatic batches are generated directly and reviewed whole). Possible next batches: minor keys (only the 12 hand-written minor snippets so far; the generator is major only), or doubling the 1 measure groups (the 3/4 one would lean leapier, as its stepwise shapes are partly used up).
+- more snippets later, one group at a time, reviewing a sample of 20 before each full batch (small chromatic batches are generated directly and reviewed whole). Possible next batches: minor keys (only the 12 hand-written minor snippets so far; the generator is major only). The 1 measure groups have been doubled once; doubling the 3/4 one again would lean leapier, as its stepwise shapes are partly used up.
 - viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
 
 ### Decisions
