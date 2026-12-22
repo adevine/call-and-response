@@ -654,10 +654,13 @@
             document.getElementById("message").textContent = text;
         }
 
-        // marks the button in a row of choice buttons (e.g. ".time-btn") whose data-value matches value as selected
+        // marks the button in a row of choice buttons (e.g. ".time-btn") whose data-value matches value as selected,
+        // by its color and, for screen readers, with aria-pressed
         function showSelected(buttonClass, value) {
             document.querySelectorAll(buttonClass).forEach(button => {
-                button.classList.toggle("selected", button.dataset.value === String(value));
+                const isSelected = button.dataset.value === String(value);
+                button.classList.toggle("selected", isSelected);
+                button.setAttribute("aria-pressed", isSelected);
             });
         }
 
