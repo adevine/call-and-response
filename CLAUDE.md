@@ -59,7 +59,7 @@ Track current updates and next steps here in this section.
 
 ### Next steps
 
-- more snippets later, one group at a time, reviewing a sample of 20 before each full batch (small chromatic batches are generated directly and reviewed whole). The major 1 measure groups have been doubled once; doubling the 3/4 one again would lean leapier, as its stepwise shapes are partly used up.
+- none planned: the user is happy with the snippet counts for now (2026-12-21). If more are wanted later: one group at a time, reviewing a sample of 20 before each full batch (small chromatic batches are generated directly and reviewed whole). The major 1 measure groups have been doubled once; doubling the 3/4 one again would lean leapier, as its stepwise shapes are partly used up.
 
 ### Decisions
 
