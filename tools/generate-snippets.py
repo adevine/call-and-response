@@ -483,7 +483,8 @@ def add_chromatic_notes(rng, key, pitches, events, first, count):
     A chromatic note is never the first or last note, is at most
     CHROMATIC_MAX_DURATION long, and is followed straight away (no rest) by the
     note it resolves to, a half step away. No two chromatic notes are next to
-    each other. Its kind depends on the note before it:
+    each other, and raised leading tones (C# D in D minor) are left as they
+    are. Its kind depends on the note before it:
       passing:        a half step the other side, a whole step from the
                       resolution (G G# A, C# C B)
       lower neighbor: the same note as the resolution (A G# A). Upper
@@ -491,6 +492,10 @@ def add_chromatic_notes(rng, key, pitches, events, first, count):
       approach:       anything else (D C B, D G# A)"""
     # which event each note is, to find its length and whether a rest follows it
     note_events = [i for i, (_, is_rest) in enumerate(events) if not is_rest]
+    # raised leading tones (in minor, the only notes outside the key so far)
+    # and the tonics they lead to are left as they are
+    alterations = key_alterations(key)
+    leading = {i for i, pitch in enumerate(pitches) if split_pitch(pitch)[1] != alterations[split_pitch(pitch)[0]]}
     kind_weights = dict(CHROMATIC_KINDS)
     note_weights = CHROMATIC_NOTE_WEIGHTS[key]
     altered = set()
@@ -498,7 +503,7 @@ def add_chromatic_notes(rng, key, pitches, events, first, count):
     for n in range(count):
         options = []
         for i in range(1, len(pitches) - 1):
-            if altered & {i - 1, i, i + 1}:
+            if altered & {i - 1, i, i + 1} or leading & {i - 1, i}:
                 continue
             if note_events[i + 1] != note_events[i] + 1 or events[note_events[i]][0] > CHROMATIC_MAX_DURATION:
                 continue
@@ -829,10 +834,7 @@ def print_summary(picked):
     if any(c["chromatic"] for c in picked):
         show("Accidentals (kinds in each snippet)", collections.Counter(
             ", ".join(kind for kind, _ in c["chromatic"]) for c in picked))
-        alterations = key_alterations(picked[0]["key"])
-        show("Chromatic notes", collections.Counter(
-            re.sub(r"\d", "", n["p"]) for c in picked for m in c["measures"] for n in m
-            if n["p"] != "rest" and split_pitch(n["p"])[1] != alterations[split_pitch(n["p"])[0]]))
+        show("Chromatic notes", collections.Counter(name for c in picked for _, name in c["chromatic"]))
     if any(c["key"] in LEADING_TONES for c in picked):
         print("\nWith a raised leading tone: %d of %d" % (sum(1 for c in picked if c["leading tone"]), len(picked)))
     print("\nWith a rest: %d of %d" % (sum(1 for c in picked if c["rest"]), len(picked)))
