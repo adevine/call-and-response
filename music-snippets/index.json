@@ -495,6 +495,18 @@
         { "file": "000493.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 1 },
         { "file": "000494.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 1 },
         { "file": "000495.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 1 },
-        { "file": "000496.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 1 }
+        { "file": "000496.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 1 },
+        { "file": "000497.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000498.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000499.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000500.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000501.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000502.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000503.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000504.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000505.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000506.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000507.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 },
+        { "file": "000508.json", "majorKey": true, "chromatic": true, "timeSignature": "6/8", "bars": 2 }
     ]
 }
