@@ -45,11 +45,12 @@ Track current updates and next steps here in this section.
 - render-music.js prints courtesy accidentals (in parentheses) after the barline
 - generator supports 3/4 (--time 3/4), and 50 generated snippets (000275 - 000324): D major, not chromatic, 3/4, 1 measure
 - 50 generated snippets (000325 - 000374): D major, not chromatic, 3/4, 2 measures (about 1 in 10 end on a held dotted half)
+- 15 generated snippets (000375 - 000389): D major, chromatic, 3/4, 1 measure
 
 ### Next steps
 
 - generate more snippets, one group at a time, reviewing a sample of 20 before each full batch (the user's plan, 2026-12-20; all major):
-    - chromatic, 3/4: 1 measure 15, 2 measures 15
+    - chromatic, 3/4: 2 measures 15
     - not chromatic, 6/8: 1 measure 40, 2 measures 40; chromatic, 6/8: 1 measure 12, 2 measures 12
 - viola and cello: transpose snippets to their range (and alto / bass clef in render-music.js), then enable their buttons
 
@@ -95,6 +96,6 @@ Track current updates and next steps here in this section.
 - The bias toward stepwise motion (about 60% steps, 20% thirds, 13% larger leaps, 7% repeated notes over 100 one-measure snippets; about 66% steps for two measures) is intended: realistic and good for beginners. Judge the mix over 100 or more snippets, not a 20-snippet sample, which leans toward the most common figures.
 - The variety picker measures rhythms (and rests) against their intended weights, not their share of the pool: rhythms with few notes have few distinct melodies, so they are rare in the pool and were being left out (the first 100 had no dotted halves). Sequences are measured the same way.
 - The back and forth wobble rule is checked twice: on the melody in the key (check_melody) and again on the final notes with accidentals (check_pitches), as accidentals can make a wobble (A G A F# A became A G# A G# A).
-- Accidental rules (agreed 2026-12-20): every chromatic note resolves by a half step to the next note (sharps up, flats and naturals down), with no rest between, and is never first or last, never longer than a quarter, and never next to another chromatic note. Kinds: passing (G G# A, C# C B) 45%, lower neighbor (A G# A) 35%, approach by another step or a leap (D C B, E G# A) 20%; no upper neighbors (A Bb A) and no chromatic runs for now. Spelling: sharps going up (D#, G#, A#, or F / C natural where a sharp would need E# or B#), flats or naturals going down (Eb, F, Ab, Bb, C). No augmented or diminished leaps. One measure snippets have 1 accidental (about 75%) or 2; two measure snippets will have 1 to 3.
+- Accidental rules (agreed 2026-12-20): every chromatic note resolves by a half step to the next note (sharps up, flats and naturals down), with no rest between, and is never first or last, never longer than a quarter, and never next to another chromatic note. Kinds: passing (G G# A, C# C B) 45%, lower neighbor (A G# A) 35%, approach by another step or a leap (D C B, E G# A) 20%; no upper neighbors (A Bb A) and no chromatic runs for now. Spelling: sharps going up (D#, G#, A#, or F / C natural where a sharp would need E# or B#), flats or naturals going down (Eb, F, Ab, Bb, C). No augmented or diminished leaps. One measure snippets have 1 accidental (about 75%) or 2 (in 3/4 two rarely fit, so about 1 in 15 have two, which the user is fine with, 2026-12-21); two measure snippets will have 1 to 3.
 - Chromatic notes are weighted toward G# (CHROMATIC_NOTE_WEIGHTS): over 100 snippets about G# 30%, C 24%, D# 17%, A# 13%, F 8%, Bb 5%, Eb 2%, Ab 1%. Without weights F and C natural crowd out the rest, as each can resolve both up and down. The first accidental's kind and note are chosen before looking at the melody (melodies they don't fit are rejected), so the mix follows the weights; any further accidentals are chosen from what fits, weighted the same way, as requiring a chosen kind and note for every one almost never fits.
 - Longer melodies drift out of range, and the range rules reject leapy ones most (the first 2 measure draft was 74% steps). So figures are pulled back toward the starting note (PULL_TOWARD_START), and the picker balances each melody's motion (stepwise, mixed or leapy) against the melodies as first made, before rejection.
