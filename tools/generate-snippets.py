@@ -8,7 +8,9 @@ How a snippet is made:
   1. Rhythm: each measure is built from beat-aligned rhythm cells (see
      HALF_MEASURE_CELLS and WHOLE_MEASURE_CELLS for 4/4, and the BEAT_CELLS_3_4
      group for 3/4), so notes sit sensibly on the beat. In 2 measure snippets, the second measure sometimes repeats the
-     first one's rhythm (see REPEAT_RHYTHM_CHANCE). About 1 in 5 snippets turns
+     first one's rhythm (see REPEAT_RHYTHM_CHANCE), and in 3/4 it is
+     sometimes one held note, a dotted half (see HELD_LAST_MEASURE_CHANCE).
+     About 1 in 5 snippets turns
      one note (never the first or last) into a rest.
   2. Melody: a starting note, then melodic figures strung together (scale runs,
      arpeggios, neighbor notes, leaps with a step back, repeated notes, turns
@@ -151,6 +153,11 @@ REST_DURATIONS = (1, 2, 4)
 REPEAT_RHYTHM_CHANCE = 0.3
 SEQUENCE_CHANCE = 0.4
 SEQUENCE_SHIFTS = (-2, -1, 1, 2)
+
+# in 2 measure snippets, the chance the last measure is one held note (a dotted
+# half), by time signature; a short phrase that comes to rest sounds natural in 3/4
+HELD_LAST_MEASURE_CHANCE = {"3/4": 0.1}
+HELD_LAST_MEASURE = {"3/4": (6,)}
 
 
 # Melodic figures: each returns a list of moves in scale steps (+1 is the next
@@ -511,7 +518,7 @@ def shape_of(events, pitches, key):
 
 # ── Making snippets ──────────────────────────────────────────────────────
 
-def make_candidate(rng, key, chromatic, rhythms, bars, made_counts):
+def make_candidate(rng, key, chromatic, time_signature, rhythms, bars, made_counts):
     """One random snippet that follows the rules, as a dictionary of its notes
     and features, or None if this attempt broke a rule. Adds the motion and
     accidentals of every melody made, rejected or not, to made_counts."""
@@ -521,8 +528,11 @@ def make_candidate(rng, key, chromatic, rhythms, bars, made_counts):
     # the rhythm of each measure
     bar_rhythms = [random_rhythm()]
     repeated = False
-    for _ in range(1, bars):
-        if rng.random() < REPEAT_RHYTHM_CHANCE:
+    held_chance = HELD_LAST_MEASURE_CHANCE.get(time_signature, 0)
+    for i in range(1, bars):
+        if i == bars - 1 and held_chance and rng.random() < held_chance:
+            bar_rhythms.append(HELD_LAST_MEASURE[time_signature])
+        elif rng.random() < REPEAT_RHYTHM_CHANCE:
             bar_rhythms.append(bar_rhythms[-1])
             repeated = True
         else:
@@ -773,18 +783,23 @@ def main():
     attempts = 0
     while len(pool) < args.count * 30 and attempts < args.count * 3000:
         attempts += 1
-        candidate = make_candidate(rng, key, chromatic, rhythms, bars, made_counts)
+        candidate = make_candidate(rng, key, chromatic, time_signature, rhythms, bars, made_counts)
         if candidate:
             melody = (candidate["shape"], candidate["start"])
             if melody not in used_melodies and shape_counts[candidate["shape"]] < MAX_PER_SHAPE:
                 pool[melody] = candidate
     total_weight = sum(weight for _, weight in rhythms)
     rhythm_shares = {durations: weight / total_weight for durations, weight in rhythms}
+    held = HELD_LAST_MEASURE_CHANCE.get(time_signature, 0) if bars > 1 else 0
+    rhythm2_shares = {durations: share * (1 - held) for durations, share in rhythm_shares.items()}
+    if held:
+        rhythm2_shares[HELD_LAST_MEASURE[time_signature]] = held
+    repeat_share = REPEAT_RHYTHM_CHANCE * (1 - held)
     intended = {
         "rhythm": rhythm_shares,
-        "rhythm2": rhythm_shares if bars > 1 else {None: 1},
-        "repeated": {True: REPEAT_RHYTHM_CHANCE, False: 1 - REPEAT_RHYTHM_CHANCE} if bars > 1 else {False: 1},
-        "sequence": {True: REPEAT_RHYTHM_CHANCE * SEQUENCE_CHANCE, False: 1 - REPEAT_RHYTHM_CHANCE * SEQUENCE_CHANCE}
+        "rhythm2": rhythm2_shares if bars > 1 else {None: 1},
+        "repeated": {True: repeat_share, False: 1 - repeat_share} if bars > 1 else {False: 1},
+        "sequence": {True: repeat_share * SEQUENCE_CHANCE, False: 1 - repeat_share * SEQUENCE_CHANCE}
                     if bars == 2 else {False: 1},
         "rest": {True: REST_CHANCE, False: 1 - REST_CHANCE},
         "accidentals": ({c: w / sum(w for _, w in CHROMATIC_COUNTS[bars]) for c, w in CHROMATIC_COUNTS[bars]}
