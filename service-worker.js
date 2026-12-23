@@ -10,7 +10,7 @@
 // so far: all of them when the service worker is installed, and any new ones whenever the list of snippets is fetched.
 
 // the name of the saved copies (the "cache"). It must differ from the sister projects' names (Violin Tuner uses
-// "tuner"), as they share the www.alexdevine.com origin and so the same caches.
+// "violinTuner"), as they share the www.alexdevine.com origin and so the same caches.
 const CACHE_NAME = "call-and-response";
 
 // the files saved straight away when the service worker is installed, so the page works offline even if it is
