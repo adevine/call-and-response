@@ -146,6 +146,12 @@ export function createRoom(context, destination, mix) {
  *           sources it started so they can be stopped early.
  */
 export function startPlayback(snippet, tempo, ready, schedule) {
+    // iPhones and iPads mute Web Audio in silent mode, unless the page says that
+    // playing sound is what it's for. Only Safari's engine has this setting.
+    if (navigator.audioSession) {
+        navigator.audioSession.type = "playback";
+    }
+
     // Resume right away, while still inside the user's click: browsers only
     // allow audio to start in response to a user action.
     const context = getAudioContext();
