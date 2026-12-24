@@ -2,7 +2,7 @@
 
 Writes new snippet files (000025.json, 000026.json, ...) to a folder, and adds
 them to that folder's index.json (creating it if needed). Snippets follow the
-format described in CLAUDE.md.
+format described in CLAUDE-DECISIONS.md.
 
 How a snippet is made:
   1. Rhythm: each measure is built from beat-aligned rhythm cells (see
