@@ -32,20 +32,23 @@
         }
         header {
             background-color: var(--green);
-            position: relative; /* for the ? button on its right */
+        }
+        /* the heading with the ? button next to it, centered together */
+        .title {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 20px 5px;
         }
         h1 {
             color: white;
-            padding: 20px 60px; /* room on both sides for the ? button, keeping the heading centered */
             margin: 0;
-            text-align: center;
+            font-size: clamp(1.5rem, 8vw, 2rem); /* a little smaller on the narrowest phones, to stay on one line */
         }
-        /* the round ? button on the right of the header, which shows or hides the instructions */
+        /* the round ? button next to the heading, which shows or hides the instructions */
         #helpBtn {
-            position: absolute;
-            right: 15px;
-            top: 50%;
-            transform: translateY(-50%);
+            flex-shrink: 0;
             width: 34px;
             height: 34px;
             padding: 0;
@@ -309,9 +312,11 @@
 </head>
 <body>
     <header>
-        <h1>Call and Response</h1>
-        <!-- shows or hides the instructions at the top of the card (see toggleInstructions()) -->
-        <button id="helpBtn" title="How to use Call and Response" aria-label="How to use Call and Response" aria-expanded="false" aria-controls="instructions">?</button>
+        <div class="title">
+            <h1>Call and Response</h1>
+            <!-- shows or hides the instructions at the top of the card (see toggleInstructions()) -->
+            <button id="helpBtn" title="How to use Call and Response" aria-label="How to use Call and Response" aria-expanded="false" aria-controls="instructions">?</button>
+        </div>
     </header>
     <div class="container">
         <!-- instructions, hidden until the ? button in the header is clicked -->

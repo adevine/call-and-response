@@ -36,9 +36,9 @@ test('the page fits on every screen size', async t => {
                     .find(element => element.getBoundingClientRect().right > card.right || element.getBoundingClientRect().left < card.left);
                 if (sticksOut) return `${sticksOut.id || sticksOut.className || sticksOut.tagName} sticks out of the card`;
                 if (document.documentElement.scrollWidth > innerWidth) return 'wider than the screen';
-                const heading = document.createRange();
-                heading.selectNodeContents(document.querySelector('h1'));
-                if (heading.getBoundingClientRect().right > box('#helpBtn').left) return 'the header overlaps';
+                const space = box('#helpBtn').left - box('h1').right;
+                if (space < 0 || space > 20) return 'the ? button isn\'t just to the right of the heading';
+                if (box('h1').height > 45) return 'the heading takes up two lines';
                 return null;
             });
             if (problem) {
