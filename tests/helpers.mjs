@@ -78,7 +78,9 @@ async function startChrome() {
         '--headless=new',
         '--remote-debugging-port=0', // picks any free port
         '--no-first-run',
-        '--mute-audio',
+        // Use a pretend speaker. With --mute-audio instead, running the tests many times left the Mac's audio service
+        // (coreaudiod) with hundreds of open sessions, which kept it very busy until it was restarted.
+        '--disable-audio-output',
         '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost', // no access to the internet
         `--user-data-dir=${profileFolder}`,
         'about:blank'
