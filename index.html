@@ -378,9 +378,10 @@
             </div>
         </div>
 
-        <!-- note the text and color of these buttons change while music is playing (see startPlayback()) -->
+        <!-- note the text and color of these buttons change while music is playing (see startPlayback()). New snippet is
+             disabled until the script has loaded the list of snippets, so it can't be clicked before it works. -->
         <div class="play-row">
-            <button id="newBtn" class="play-btn">New snippet</button>
+            <button id="newBtn" class="play-btn" disabled>New snippet</button>
             <button id="againBtn" class="play-btn" disabled>Play again</button>
         </div>
         <p id="message" role="alert"></p>
@@ -774,8 +775,7 @@
             navigator.serviceWorker.register("service-worker.js");
         }
 
-        // load the list of snippets, then pick the first one ahead of time
-        newBtn.disabled = true;
+        // load the list of snippets, then pick the first one ahead of time and enable the New snippet button
         try {
             const response = await fetch("music-snippets/index.json");
             snippetIndex = (await response.json()).snippets;
