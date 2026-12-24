@@ -3,4 +3,5 @@ exclude:
     - CLAUDE.md
     - CLAUDE-DECISIONS.md
     - README.md
+    - tests
     - tools

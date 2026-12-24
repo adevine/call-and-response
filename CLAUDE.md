@@ -25,7 +25,8 @@ Call and Response is a static website, hosted on Github Pages, which plays rando
 - Folder names use dashes (e.g. music-snippets), never underscores.
 - Styling is consistent with the Practice Roulette and Violin Tuner projects.
 - Our scripts are ES modules. A module only exports what other files need, nothing meant to be private.
-- Files that shouldn't be on the website (tools and these notes) are listed in `_config.yml`.
+- Tests are in the `tests` folder, and use only Node's built-in test runner and Chrome. Run them all with `node --test` after every change to index.html, service-worker.js, the scripts or the snippets, and add tests for new features. See tests/README.md.
+- Files that shouldn't be on the website (tests, tools and these notes) are listed in `_config.yml`.
 - **Any new file the page needs (e.g. a script or an audio sample) must be added to `FILES` in service-worker.js**, or it won't work offline. New snippets are the exception, as they are found from index.json.
 - Browser storage is shared with the sister apps. localStorage, IndexedDB and the Cache API belong to the whole origin (https://www.alexdevine.com), not to a path, so /violin-tuner/ and /practice-roulette/ see the same data. Therefore:
     - Prefix all new storage names with `callAndResponse`, e.g. a localStorage key `callAndResponse.key`. The only name used so far is the older cache name `call-and-response`, which stays as it is.
